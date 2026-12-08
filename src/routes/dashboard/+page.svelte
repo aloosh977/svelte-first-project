@@ -1,6 +1,5 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
-	import { invalidateAll } from '$app/navigation';
 
 	//
 	let { data } = $props();
@@ -43,8 +42,13 @@
 	// ]);
 
 	// real data passed from +page.server.ts
-	let availablePlayers = $derived(data.availablePlayers);
-	let userSquad = $derived(data.userSquad);
+	let availablePlayers = $state([...data.availablePlayers]);
+	let userSquad = $state([...data.userSquad]);
+
+	$effect(() => {
+		availablePlayers = [...data.availablePlayers];
+		userSquad = [...data.userSquad];
+	});
 </script>
 
 <svelte:head>
@@ -80,9 +84,20 @@
 							method="POST"
 							action="?/remove"
 							use:enhance={() => {
-								return async ({ update }) => {
-									await update(); // Updates form result state
-									await invalidateAll(); // Re-runs load() to fetch fresh squad data instantly!
+								// 1. OPTIMISTIC UPDATE: Update local state immediately here before waiting for server
+								const tempItem = item;
+								userSquad = userSquad.filter((squadItem) => squadItem.id !== item.id);
+
+								return async ({ result, update }) => {
+									if (result.type === 'failure') {
+										// 2. ROLLBACK: If server failed (e.g. squad full), undo the local state change!
+										userSquad.push(tempItem);
+										// and update form to show the error message.
+										await update();
+									} else {
+										// 3. SUCCESS: Sync up with server response
+										await update();
+									}
 								};
 							}}
 						>
@@ -110,10 +125,27 @@
 							<form
 								method="POST"
 								action="?/add"
-								use:enhance={() => {
-									return async ({ update }) => {
-										await update();
-										await invalidateAll(); // Re-runs load() instantly!
+								use:enhance={({ cancel }) => {
+									console.log(userSquad.length);
+									if (userSquad.length >= 11) {
+										console.log(player.name);
+										cancel();
+										return;
+									}
+									// 1. OPTIMISTIC UPDATE: Update local state immediately here before waiting for server
+									let newPlayer = { id: Date.now(), order_index: 11, player: player };
+									userSquad.push(newPlayer);
+									console.log(newPlayer);
+									return async ({ result, update }) => {
+										if (result.type === 'failure') {
+											// 2. ROLLBACK: If server failed (e.g. squad full), undo the local state change!
+											// and update form to show the error message.
+											userSquad = userSquad.filter((item) => item.id !== newPlayer.id);
+											await update();
+										} else {
+											// 3. SUCCESS: Sync up with server response
+											await update();
+										}
 									};
 								}}
 							>

@@ -16,26 +16,35 @@ export const handle: Handle = async ({ event, resolve }) => {
 	});
 
 	// 2. Implement safeGetSession to securely retrieve user data
-	event.locals.safeGetSession = async () => {
-		// getSession
-		const {
-			data: { session },
-			error: sessionError
-		} = await event.locals.supabase.auth.getSession();
-		if (sessionError || !session) {
-			return { session: null, user: null };
+	let cashedSessionPromise: ReturnType<typeof event.locals.safeGetSession> | null = null;
+
+	event.locals.safeGetSession = () => {
+		if (cashedSessionPromise) {
+			return cashedSessionPromise;
 		}
 
-		// getUser
-		const {
-			data: { user },
-			error: userError
-		} = await event.locals.supabase.auth.getUser();
-		if (userError || !user) {
-			return { session: null, user: null };
-		}
+		cashedSessionPromise = (async () => {
+			// getSession
+			const {
+				data: { session },
+				error: sessionError
+			} = await event.locals.supabase.auth.getSession();
+			if (sessionError || !session) {
+				return { session: null, user: null };
+			}
 
-		return { session, user };
+			// getUser
+			const {
+				data: { user },
+				error: userError
+			} = await event.locals.supabase.auth.getUser();
+			if (userError || !user) {
+				return { session: null, user: null };
+			}
+
+			return { session, user };
+		})();
+		return cashedSessionPromise;
 	};
 
 	return resolve(event, {
