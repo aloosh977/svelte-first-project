@@ -24,7 +24,7 @@
 		const ctx = mycanvas.getContext('2d');
 		if (!ctx) return;
 
-		let animationFrameId: number;
+		let animationFrameId: number | null = null;
 
 		const dpr = window.devicePixelRatio;
 		console.log(dpr);
@@ -87,21 +87,39 @@
 				}
 			});
 
-			animationFrameId = requestAnimationFrame(draw);
 			ctx.restore();
+			animationFrameId = document.hidden ? null : requestAnimationFrame(draw);
 		};
 
 		const resizeCanvas = () => {
 			mycanvas.width = window.innerWidth;
 			mycanvas.height = window.innerHeight;
 		};
+
+		const handleVisibilityChange = () => {
+			if (document.hidden) {
+				if (animationFrameId !== null) {
+					cancelAnimationFrame(animationFrameId);
+					animationFrameId = null;
+				}
+			} else if (animationFrameId === null) {
+				draw();
+			}
+		};
+
 		window.addEventListener('resize', resizeCanvas);
+		document.addEventListener('visibilitychange', handleVisibilityChange);
 		resizeCanvas();
-		draw();
+		if (!document.hidden) {
+			draw();
+		}
 
 		return () => {
-			cancelAnimationFrame(animationFrameId);
+			if (animationFrameId !== null) {
+				cancelAnimationFrame(animationFrameId);
+			}
 			window.removeEventListener('resize', resizeCanvas);
+			document.removeEventListener('visibilitychange', handleVisibilityChange);
 			subscription.unsubscribe();
 		};
 	});
