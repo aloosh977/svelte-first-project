@@ -3,7 +3,7 @@ import type { PageServerLoad } from './$types';
 export const load: PageServerLoad = async ({ locals }) => {
 	const { data: players, error } = await locals.supabase
 		.from('Players')
-		.select('*')
+		.select('name, image_url')
 		.order('order_index', { ascending: true });
 
 	if (error) {

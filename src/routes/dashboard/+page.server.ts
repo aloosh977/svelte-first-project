@@ -11,7 +11,10 @@ export const load: PageServerLoad = async ({ locals }) => {
 	// 2
 	const [{ data: availablePlayers, error: playersError }, { data: userSquad, error: squadError }] =
 		await Promise.all([
-			locals.supabase.from('Players').select('*').order('name', { ascending: true }),
+			locals.supabase
+				.from('Players')
+				.select('id, name, image_url')
+				.order('name', { ascending: true }),
 
 			// 3
 			locals.supabase
