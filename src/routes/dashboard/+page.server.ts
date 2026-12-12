@@ -43,9 +43,10 @@ export const actions: Actions = {
 		}
 
 		const formData = await request.formData();
-		const playerId = formData.get('playerId');
+		const rawPlayerId = formData.get('playerId');
+		const playerId = typeof rawPlayerId === 'string' ? Number(rawPlayerId) : NaN;
 
-		if (typeof playerId !== 'string' || !playerId) {
+		if (!Number.isInteger(playerId) || playerId <= 0) {
 			return fail(400, { message: 'Player ID is required' });
 		}
 
@@ -103,9 +104,10 @@ export const actions: Actions = {
 		}
 
 		const formData = await request.formData();
-		const squadPlayerId = formData.get('squadPlayerId');
+		const rawSquadPlayerId = formData.get('squadPlayerId');
+		const squadPlayerId = typeof rawSquadPlayerId === 'string' ? Number(rawSquadPlayerId) : NaN;
 
-		if (!squadPlayerId) {
+		if (!Number.isInteger(squadPlayerId) || squadPlayerId <= 0) {
 			return fail(400, { message: 'Squad item ID is required' });
 		}
 

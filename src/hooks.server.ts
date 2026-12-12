@@ -1,10 +1,11 @@
 import { createServerClient } from '@supabase/ssr';
 import { PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY } from '$env/static/public';
 import type { Handle } from '@sveltejs/kit';
+import type { Database } from '$lib/database.types';
 
 export const handle: Handle = async ({ event, resolve }) => {
 	// 1. Create the Supabase server client bound to this request's cookies
-	event.locals.supabase = createServerClient(PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY, {
+	event.locals.supabase = createServerClient<Database>(PUBLIC_SUPABASE_URL, PUBLIC_SUPABASE_ANON_KEY, {
 		cookies: {
 			getAll: () => event.cookies.getAll(),
 			setAll: (cookiesToSet) => {
@@ -16,14 +17,14 @@ export const handle: Handle = async ({ event, resolve }) => {
 	});
 
 	// 2. Implement safeGetSession to securely retrieve user data
-	let cashedSessionPromise: ReturnType<typeof event.locals.safeGetSession> | null = null;
+	let cachedSessionPromise: ReturnType<typeof event.locals.safeGetSession> | null = null;
 
 	event.locals.safeGetSession = () => {
-		if (cashedSessionPromise) {
-			return cashedSessionPromise;
+		if (cachedSessionPromise) {
+			return cachedSessionPromise;
 		}
 
-		cashedSessionPromise = (async () => {
+		cachedSessionPromise = (async () => {
 			// getSession
 			const {
 				data: { session },
@@ -44,7 +45,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 			return { session, user };
 		})();
-		return cashedSessionPromise;
+		return cachedSessionPromise;
 	};
 
 	return resolve(event, {
