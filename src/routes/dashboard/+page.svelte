@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { enhance } from '$app/forms';
+	import { resolve } from '$app/paths';
 
 	//
 	let { data } = $props();
@@ -58,7 +59,7 @@
 <div class="dashboard-wrapper">
 	<header class="dashboard-header">
 		<div class="header-left">
-			<a href="/" class="back-link">← View Public Showcase</a>
+			<a href={resolve('/')} class="back-link">← View Public Showcase</a>
 			<h1>Manage Your Squad</h1>
 		</div>
 		<div class="header-right">

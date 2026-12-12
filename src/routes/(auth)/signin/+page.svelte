@@ -3,6 +3,7 @@
 	import { page } from '$app/state'; // used to grabe query from url and it is used only for confirm notify
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	// nothing related to security so no need to do it in load function in server.ts
 
 	let { form } = $props();
@@ -11,7 +12,7 @@
 	onMount(() => {
 		if (page.url.searchParams.get('registered') === 'true') {
 			isRegistered = true;
-			goto('/signin', { replaceState: true });
+			goto(resolve('/signin'), { replaceState: true });
 		}
 	});
 </script>
@@ -54,7 +55,7 @@
 	</form>
 
 	<p class="switch-auth">
-		Don't have an account? <a href="/signup">Sign up</a>
+		Don't have an account? <a href={resolve('/signup')}>Sign up</a>
 	</p>
 </div>
 

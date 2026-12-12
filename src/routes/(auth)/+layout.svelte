@@ -1,11 +1,13 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+
 	let { children } = $props();
 </script>
 
 <div class="page-wrapper auth-page">
 	<div class="auth-card">
 		<div class="auth-header">
-			<a href="/" class="back-home">← Back to Showcase</a>
+			<a href={resolve('/')} class="back-home">← Back to Showcase</a>
 			<h1>PrototypeStudio</h1>
 		</div>
 		{@render children()}

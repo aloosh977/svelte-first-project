@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { resolve } from '$app/paths';
+
 	// Logic will go here later
 	let { form } = $props();
 </script>
@@ -37,7 +39,7 @@
 	</form>
 
 	<p class="switch-auth">
-		Already have an account? <a href="/signin">Sign in</a>
+		Already have an account? <a href={resolve('/signin')}>Sign in</a>
 	</p>
 </div>
 

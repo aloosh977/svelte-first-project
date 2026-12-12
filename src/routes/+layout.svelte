@@ -6,7 +6,7 @@
 	import { invalidate } from '$app/navigation';
 
 	let { data, children } = $props();
-	let { session, user } = $derived(data);
+	let { session } = $derived(data);
 
 	let mycanvas: HTMLCanvasElement;
 
