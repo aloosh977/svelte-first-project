@@ -91,15 +91,13 @@
 			ctx.restore();
 		};
 
-		draw();
-
 		const resizeCanvas = () => {
 			mycanvas.width = window.innerWidth;
 			mycanvas.height = window.innerHeight;
-			draw();
 		};
 		window.addEventListener('resize', resizeCanvas);
 		resizeCanvas();
+		draw();
 
 		return () => {
 			cancelAnimationFrame(animationFrameId);
