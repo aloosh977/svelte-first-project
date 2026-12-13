@@ -26,8 +26,7 @@
 
 		let animationFrameId: number | null = null;
 
-		const dpr = window.devicePixelRatio;
-		console.log(dpr);
+		const dpr = window.devicePixelRatio || 1;
 
 		// create objects
 		const particleCount = 35;
@@ -49,7 +48,7 @@
 			ctx.scale(dpr, dpr);
 
 			ctx.fillStyle = '#1a2e2e';
-			ctx.fillRect(0, 0, mycanvas.width, mycanvas.height);
+			ctx.fillRect(0, 0, window.innerWidth, window.innerHeight);
 
 			ctx.fillStyle = 'rgba(245, 245, 220, 0.4)';
 			objects.forEach((obj, index) => {
@@ -64,7 +63,7 @@
 					const distance = Math.sqrt(dx * dx + dy * dy);
 
 					if (distance < maxDistance) {
-						const opacity = (1 - distance / maxDistance) * 2;
+						const opacity = Math.min(1, (1 - distance / maxDistance) * 2);
 						ctx.strokeStyle = `rgba(245, 245, 220,${opacity})`;
 						ctx.lineWidth = 0.8;
 						ctx.beginPath();
@@ -79,10 +78,10 @@
 				obj.y += obj.vy;
 
 				// bounce
-				if (obj.x > window.innerWidth / dpr || obj.x < 0) {
+				if (obj.x > window.innerWidth || obj.x < 0) {
 					obj.vx *= -1;
 				}
-				if (obj.y > window.innerHeight / dpr || obj.y < 0) {
+				if (obj.y > window.innerHeight || obj.y < 0) {
 					obj.vy *= -1;
 				}
 			});
@@ -92,8 +91,8 @@
 		};
 
 		const resizeCanvas = () => {
-			mycanvas.width = window.innerWidth;
-			mycanvas.height = window.innerHeight;
+			mycanvas.width = window.innerWidth * dpr;
+			mycanvas.height = window.innerHeight * dpr;
 		};
 
 		const handleVisibilityChange = () => {
