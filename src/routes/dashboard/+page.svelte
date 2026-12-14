@@ -3,7 +3,7 @@
 	import { resolve } from '$app/paths';
 
 	//
-	let { data } = $props();
+	let { data, form } = $props();
 
 	// Mock state for demonstration until database is connected
 	// let userSquad = $state([
@@ -46,6 +46,8 @@
 	let availablePlayers = $derived(data.availablePlayers);
 	let userSquad = $derived([...data.userSquad]);
 	let squadPlayerIds = $derived(new Set(userSquad.map((item) => item.player.id)));
+	let isSquadFull = $derived(userSquad.length >= 11);
+	let errorMessage = $derived(form?.error ?? data.loadError);
 </script>
 
 <svelte:head>
@@ -64,6 +66,10 @@
 			</form>
 		</div>
 	</header>
+
+	{#if errorMessage}
+		<div class="error-banner" role="alert">{errorMessage}</div>
+	{/if}
 
 	<main class="dashboard-grid">
 		<!-- Section 1: User's Current Squad -->
@@ -86,15 +92,11 @@
 								userSquad = userSquad.filter((squadItem) => squadItem.id !== item.id);
 
 								return async ({ result, update }) => {
-									if (result.type === 'failure') {
-										// 2. ROLLBACK: If server failed (e.g. squad full), undo the local state change!
+									if (result.type === 'failure' || result.type === 'error') {
+										// 2. ROLLBACK: If server failed, undo the local state change!
 										userSquad.push(tempItem);
-										// and update form to show the error message.
-										await update();
-									} else {
-										// 3. SUCCESS: Sync up with server response
-										await update();
 									}
+									await update();
 								};
 							}}
 						>
@@ -103,7 +105,9 @@
 						</form>
 					</div>
 				{:else}
-					<div class="empty-state">Your squad is empty. Add players from the catalog below!</div>
+					{#if !data.loadError}
+						<div class="empty-state">Your squad is empty. Add players from the catalog below!</div>
+					{/if}
 				{/each}
 			</div>
 		</section>
@@ -124,7 +128,7 @@
 								method="POST"
 								action="?/add"
 								use:enhance={({ cancel }) => {
-									if (inSquad || userSquad.length >= 11) {
+									if (inSquad || isSquadFull) {
 										cancel();
 										return;
 									}
@@ -132,21 +136,17 @@
 									let newPlayer = { id: Date.now(), order_index: 11, player: player };
 									userSquad.push(newPlayer);
 									return async ({ result, update }) => {
-										if (result.type === 'failure') {
+										if (result.type === 'failure' || result.type === 'error') {
 											// 2. ROLLBACK: If server failed (e.g. squad full), undo the local state change!
-											// and update form to show the error message.
 											userSquad = userSquad.filter((item) => item.id !== newPlayer.id);
-											await update();
-										} else {
-											// 3. SUCCESS: Sync up with server response
-											await update();
 										}
+										await update();
 									};
 								}}
 							>
 								<input type="hidden" value={player.id} name="playerId" />
-								<button class="action-btn add" type="submit" disabled={inSquad}>
-									{inSquad ? 'In Squad' : 'Add +'}
+								<button class="action-btn add" type="submit" disabled={inSquad || isSquadFull}>
+									{inSquad ? 'In Squad' : isSquadFull ? 'Squad Full' : 'Add +'}
 								</button>
 							</form>
 						</div>
@@ -214,6 +214,16 @@
 		background: rgba(255, 255, 255, 0.05);
 	}
 
+	.error-banner {
+		background: rgba(239, 68, 68, 0.1);
+		border: 1px solid rgba(239, 68, 68, 0.3);
+		color: #f87171;
+		padding: 0.75rem 1rem;
+		border-radius: 8px;
+		font-size: 0.9rem;
+		margin-bottom: 1.5rem;
+	}
+
 	.dashboard-grid {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
@@ -221,6 +231,16 @@
 	}
 
 	@media (max-width: 900px) {
+		.error-banner {
+			background: rgba(239, 68, 68, 0.1);
+			border: 1px solid rgba(239, 68, 68, 0.3);
+			color: #f87171;
+			padding: 0.75rem 1rem;
+			border-radius: 8px;
+			font-size: 0.9rem;
+			margin-bottom: 1.5rem;
+		}
+
 		.dashboard-grid {
 			grid-template-columns: 1fr;
 		}

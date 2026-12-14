@@ -34,7 +34,8 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		user,
 		availablePlayers: availablePlayers ?? [],
-		userSquad: userSquad ?? []
+		userSquad: userSquad ?? [],
+		loadError: playersError || squadError ? 'Failed to load squad data. Please refresh.' : null
 	};
 };
 
@@ -42,7 +43,7 @@ export const actions: Actions = {
 	add: async ({ request, locals }) => {
 		const { user, session } = await locals.safeGetSession();
 		if (!session || !user) {
-			return fail(401, { message: 'Unauthorized' });
+			return fail(401, { error: 'Unauthorized' });
 		}
 
 		const formData = await request.formData();
@@ -50,7 +51,7 @@ export const actions: Actions = {
 		const playerId = typeof rawPlayerId === 'string' ? Number(rawPlayerId) : NaN;
 
 		if (!Number.isInteger(playerId) || playerId <= 0) {
-			return fail(400, { message: 'Player ID is required' });
+			return fail(400, { error: 'Player ID is required' });
 		}
 
 		// 1. Check how many players the user already has in their squad (limit 11)
@@ -76,14 +77,14 @@ export const actions: Actions = {
 		if (insertError) {
 			// Known Postgres constraint / trigger errors -> safe 400 user messages
 			if (insertError.code === '23505') {
-				return fail(400, { message: 'Player is already in your squad' });
+				return fail(400, { error: 'Player is already in your squad' });
 			}
 			if (insertError.code === '23503') {
-				return fail(400, { message: 'Invalid player selected' });
+				return fail(400, { error: 'Invalid player selected' });
 			}
 			if (insertError.code === 'P0001') {
 				// Custom RAISE EXCEPTION from a Postgres trigger (e.g., squad limit)
-				return fail(400, { message: 'Squad is full (maximum 11 players)' });
+				return fail(400, { error: 'Squad is full (maximum 11 players)' });
 			}
 
 			// Unexpected DB/RLS/network error -> log privately, return generic 500
@@ -94,7 +95,7 @@ export const actions: Actions = {
 				message: insertError.message,
 				details: insertError.details
 			});
-			return fail(500, { message: 'Failed to add player to squad' });
+			return fail(500, { error: 'Failed to add player to squad' });
 		}
 
 		return { success: true };
@@ -103,7 +104,7 @@ export const actions: Actions = {
 	remove: async ({ request, locals }) => {
 		const { user, session } = await locals.safeGetSession();
 		if (!user || !session) {
-			return fail(401, { message: 'Unauthorized' });
+			return fail(401, { error: 'Unauthorized' });
 		}
 
 		const formData = await request.formData();
@@ -111,7 +112,7 @@ export const actions: Actions = {
 		const squadPlayerId = typeof rawSquadPlayerId === 'string' ? Number(rawSquadPlayerId) : NaN;
 
 		if (!Number.isInteger(squadPlayerId) || squadPlayerId <= 0) {
-			return fail(400, { message: 'Squad item ID is required' });
+			return fail(400, { error: 'Squad item ID is required' });
 		}
 
 		// Delete the squad item (RLS ensures user can only delete their own)
@@ -123,10 +124,10 @@ export const actions: Actions = {
 
 		if (deleteError) {
 			console.error('Supabase delete error:', deleteError);
-			return fail(500, { message: 'Failed to remove player' });
+			return fail(500, { error: 'Failed to remove player' });
 		}
 		if (!rowsDeleted) {
-			return fail(404, { message: 'Player not found in squad' });
+			return fail(404, { error: 'Player not found in squad' });
 		}
 
 		return { success: true };
