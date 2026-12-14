@@ -75,7 +75,7 @@
 				{#each userSquad as item, index (item.id)}
 					<div class="squad-item">
 						<span class="index">{String(index + 1).padStart(2, '0')}</span>
-						<img src={item.player.image_url} alt={item.player.name} />
+						<img src={item.player.image_url} alt={item.player.name} decoding="async" />
 						<span class="name">{item.player.name}</span>
 						<form
 							method="POST"
@@ -117,7 +117,7 @@
 				{#each availablePlayers as player (player.id)}
 					{@const inSquad = squadPlayerIds.has(player.id)}
 					<div class="catalog-card">
-						<img src={player.image_url} alt={player.name} />
+						<img src={player.image_url} alt={player.name} loading="lazy" decoding="async" />
 						<div class="catalog-info">
 							<span>{player.name}</span>
 							<form

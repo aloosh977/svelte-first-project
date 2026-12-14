@@ -91,6 +91,8 @@
 								alt={player.name}
 								width="288"
 								height="384"
+								loading={index === 0 ? 'eager' : 'lazy'}
+								decoding="async"
 								onerror={(event) => {
 									(event.currentTarget as HTMLImageElement).style.visibility = 'hidden';
 								}}
