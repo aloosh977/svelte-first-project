@@ -43,13 +43,9 @@
 	// ]);
 
 	// real data passed from +page.server.ts
-	let availablePlayers = $state([...data.availablePlayers]);
-	let userSquad = $state([...data.userSquad]);
-
-	$effect(() => {
-		availablePlayers = [...data.availablePlayers];
-		userSquad = [...data.userSquad];
-	});
+	let availablePlayers = $derived(data.availablePlayers);
+	let userSquad = $derived([...data.userSquad]);
+	let squadPlayerIds = $derived(new Set(userSquad.map((item) => item.player.id)));
 </script>
 
 <svelte:head>
@@ -119,6 +115,7 @@
 
 			<div class="catalog-grid">
 				{#each availablePlayers as player (player.id)}
+					{@const inSquad = squadPlayerIds.has(player.id)}
 					<div class="catalog-card">
 						<img src={player.image_url} alt={player.name} />
 						<div class="catalog-info">
@@ -127,16 +124,13 @@
 								method="POST"
 								action="?/add"
 								use:enhance={({ cancel }) => {
-									console.log(userSquad.length);
-									if (userSquad.length >= 11) {
-										console.log(player.name);
+									if (inSquad || userSquad.length >= 11) {
 										cancel();
 										return;
 									}
 									// 1. OPTIMISTIC UPDATE: Update local state immediately here before waiting for server
 									let newPlayer = { id: Date.now(), order_index: 11, player: player };
 									userSquad.push(newPlayer);
-									console.log(newPlayer);
 									return async ({ result, update }) => {
 										if (result.type === 'failure') {
 											// 2. ROLLBACK: If server failed (e.g. squad full), undo the local state change!
@@ -151,7 +145,9 @@
 								}}
 							>
 								<input type="hidden" value={player.id} name="playerId" />
-								<button class="action-btn add" type="submit">Add +</button>
+								<button class="action-btn add" type="submit" disabled={inSquad}>
+									{inSquad ? 'In Squad' : 'Add +'}
+								</button>
 							</form>
 						</div>
 					</div>
@@ -324,7 +320,12 @@
 		transition: all 0.2s ease;
 	}
 
-	.action-btn.add:hover {
+	.action-btn:disabled {
+		opacity: 0.45;
+		cursor: not-allowed;
+	}
+
+	.action-btn.add:hover:not(:disabled) {
 		background: var(--ink);
 		color: var(--bg);
 	}
