@@ -44,6 +44,12 @@
 
 	// real data passed from +page.server.ts
 	let availablePlayers = $derived(data.availablePlayers);
+	let searchQuery = $state('');
+	let filteredPlayers = $derived.by(() => {
+		const query = searchQuery.trim().toLowerCase();
+		if (!query) return availablePlayers;
+		return availablePlayers.filter((player) => player.name.toLowerCase().includes(query));
+	});
 	let userSquad = $derived([...data.userSquad]);
 	let squadPlayerIds = $derived(new Set(userSquad.map((item) => item.player.id)));
 	let isSquadFull = $derived(userSquad.length >= 11);
@@ -88,13 +94,18 @@
 							action="?/remove"
 							use:enhance={() => {
 								// 1. OPTIMISTIC UPDATE: Update local state immediately here before waiting for server
+								const removedIndex = userSquad.findIndex((squadItem) => squadItem.id === item.id);
 								const tempItem = item;
 								userSquad = userSquad.filter((squadItem) => squadItem.id !== item.id);
 
 								return async ({ result, update }) => {
 									if (result.type === 'failure' || result.type === 'error') {
-										// 2. ROLLBACK: If server failed, undo the local state change!
-										userSquad.push(tempItem);
+										// 2. ROLLBACK: If server failed, restore the item at its original position
+										userSquad = [
+											...userSquad.slice(0, removedIndex),
+											tempItem,
+											...userSquad.slice(removedIndex)
+										];
 									}
 									await update();
 								};
@@ -117,8 +128,18 @@
 			<h2>Available Players</h2>
 			<p class="section-desc">Click add to include players in your personal rotation.</p>
 
+			<div class="search-bar">
+				<input
+					type="search"
+					bind:value={searchQuery}
+					placeholder="Search players..."
+					aria-label="Search available players"
+					class="search-input"
+				/>
+			</div>
+
 			<div class="catalog-grid">
-				{#each availablePlayers as player (player.id)}
+				{#each filteredPlayers as player (player.id)}
 					{@const inSquad = squadPlayerIds.has(player.id)}
 					<div class="catalog-card">
 						<img src={player.image_url} alt={player.name} loading="lazy" decoding="async" />
@@ -134,7 +155,7 @@
 									}
 									// 1. OPTIMISTIC UPDATE: Update local state immediately here before waiting for server
 									let newPlayer = { id: Date.now(), order_index: 11, player: player };
-									userSquad.push(newPlayer);
+									userSquad = [...userSquad, newPlayer];
 									return async ({ result, update }) => {
 										if (result.type === 'failure' || result.type === 'error') {
 											// 2. ROLLBACK: If server failed (e.g. squad full), undo the local state change!
@@ -151,6 +172,12 @@
 							</form>
 						</div>
 					</div>
+				{:else}
+					<div class="empty-state">
+						{searchQuery.trim()
+							? `No players found matching "${searchQuery.trim()}".`
+							: 'No players available.'}
+					</div>
 				{/each}
 			</div>
 		</section>
@@ -160,8 +187,7 @@
 <style>
 	.dashboard-wrapper {
 		min-height: 100svh;
-		background-color: var(--bg, #17141f);
-		color: var(--ink, #f5f3f7);
+		color: #f5f5dc;
 		padding: 3rem 2rem;
 		font-family:
 			system-ui,
@@ -176,13 +202,13 @@
 		justify-content: space-between;
 		align-items: center;
 		margin-bottom: 3rem;
-		border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+		border-bottom: 1px solid rgba(245, 245, 220, 0.12);
 		padding-bottom: 1.5rem;
 	}
 
 	.back-link {
 		font-size: 0.85rem;
-		color: var(--muted, #6f6a82);
+		color: rgba(245, 245, 220, 0.65);
 		text-decoration: none;
 		display: inline-block;
 		margin-bottom: 0.5rem;
@@ -190,7 +216,7 @@
 	}
 
 	.back-link:hover {
-		color: var(--ink, #f5f3f7);
+		color: #f5f5dc;
 	}
 
 	.dashboard-header h1 {
@@ -200,9 +226,10 @@
 	}
 
 	.signout-btn {
-		background: transparent;
-		border: 1px solid rgba(255, 255, 255, 0.15);
-		color: var(--ink);
+		background: rgba(20, 38, 38, 0.55);
+		backdrop-filter: blur(8px);
+		border: 1px solid rgba(245, 245, 220, 0.2);
+		color: #f5f5dc;
 		padding: 0.5rem 1rem;
 		border-radius: 8px;
 		font-size: 0.9rem;
@@ -211,7 +238,7 @@
 	}
 
 	.signout-btn:hover {
-		background: rgba(255, 255, 255, 0.05);
+		background: rgba(245, 245, 220, 0.1);
 	}
 
 	.error-banner {
@@ -247,8 +274,9 @@
 	}
 
 	.panel {
-		background: rgba(255, 255, 255, 0.02);
-		border: 1px solid rgba(255, 255, 255, 0.06);
+		background: rgba(20, 38, 38, 0.65);
+		backdrop-filter: blur(12px);
+		border: 1px solid rgba(245, 245, 220, 0.1);
 		border-radius: 16px;
 		padding: 2rem;
 	}
@@ -260,7 +288,7 @@
 	}
 
 	.section-desc {
-		color: var(--muted, #6f6a82);
+		color: rgba(245, 245, 220, 0.65);
 		font-size: 0.9rem;
 		margin-bottom: 1.5rem;
 	}
@@ -275,10 +303,10 @@
 		display: flex;
 		align-items: center;
 		gap: 1rem;
-		background: rgba(0, 0, 0, 0.2);
+		background: rgba(20, 38, 38, 0.55);
 		padding: 0.75rem 1rem;
 		border-radius: 8px;
-		border: 1px solid rgba(255, 255, 255, 0.04);
+		border: 1px solid rgba(245, 245, 220, 0.08);
 	}
 
 	.squad-item img {
@@ -290,13 +318,37 @@
 
 	.index {
 		font-family: monospace;
-		color: var(--muted);
+		color: rgba(245, 245, 220, 0.55);
 		font-size: 0.9rem;
 	}
 
 	.name {
 		flex: 1;
 		font-weight: 500;
+	}
+
+	.search-bar {
+		margin-bottom: 1.25rem;
+	}
+
+	.search-input {
+		width: 100%;
+		background: rgba(20, 38, 38, 0.55);
+		border: 1px solid rgba(245, 245, 220, 0.16);
+		border-radius: 8px;
+		padding: 0.6rem 0.9rem;
+		color: #f5f5dc;
+		font-size: 0.9rem;
+		outline: none;
+		transition: border-color 0.2s ease;
+	}
+
+	.search-input::placeholder {
+		color: rgba(245, 245, 220, 0.45);
+	}
+
+	.search-input:focus {
+		border-color: rgba(245, 245, 220, 0.5);
 	}
 
 	.catalog-grid {
@@ -306,8 +358,8 @@
 	}
 
 	.catalog-card {
-		background: rgba(0, 0, 0, 0.2);
-		border: 1px solid rgba(255, 255, 255, 0.04);
+		background: rgba(20, 38, 38, 0.55);
+		border: 1px solid rgba(245, 245, 220, 0.08);
 		border-radius: 10px;
 		overflow: hidden;
 		display: flex;
@@ -331,8 +383,8 @@
 
 	.action-btn {
 		background: transparent;
-		border: 1px solid rgba(255, 255, 255, 0.1);
-		color: var(--ink);
+		border: 1px solid rgba(245, 245, 220, 0.2);
+		color: #f5f5dc;
 		padding: 0.35rem 0.75rem;
 		border-radius: 6px;
 		font-size: 0.8rem;
@@ -346,8 +398,8 @@
 	}
 
 	.action-btn.add:hover:not(:disabled) {
-		background: var(--ink);
-		color: var(--bg);
+		background: #f5f5dc;
+		color: #1a2e2e;
 	}
 
 	.action-btn.remove:hover {
@@ -357,9 +409,10 @@
 	}
 
 	.empty-state {
+		grid-column: 1 / -1;
 		text-align: center;
 		padding: 3rem 1rem;
-		color: var(--muted);
+		color: rgba(245, 245, 220, 0.65);
 		font-size: 0.9rem;
 	}
 </style>
