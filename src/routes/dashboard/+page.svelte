@@ -61,7 +61,7 @@
 			<h1>Manage Your Squad</h1>
 		</div>
 		<div class="header-right">
-			<form action="/auth/signout" method="POST">
+			<form action={resolve('/signout')} method="POST">
 				<button type="submit" class="signout-btn">Sign Out</button>
 			</form>
 		</div>
