@@ -8,8 +8,11 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 	if (error) {
 		console.error('Error fetching players:', error);
-		return { players: [] };
+		return {
+			players: [],
+			loadError: 'Unable to load the squad showcase right now. Please try again later.'
+		};
 	}
 
-	return { players: players || [] };
+	return { players: players || [], loadError: null };
 };

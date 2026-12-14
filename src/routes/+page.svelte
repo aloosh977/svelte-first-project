@@ -6,24 +6,28 @@
 
 	let { data } = $props();
 	let players = $derived(data.players);
+	let loadError = $derived(data.loadError);
 
 	let showcase: HTMLElement;
 	let viewport: HTMLDivElement;
-	let track: HTMLDivElement;
+	let track = $state<HTMLDivElement | null>(null);
 	let active = $state(0);
 	onMount(() => {
+		if (players.length <= 1 || !track) return;
+		const trackEl = track;
+
 		gsap.registerPlugin(ScrollTrigger);
 		const media = gsap.matchMedia();
 		media.add(
 			'(min-width: 768px) and (prefers-reduced-motion: no-preference)',
 			() => {
 				active = 0;
-				gsap.to(track, {
-					y: () => -(track.scrollHeight - viewport.clientHeight),
+				gsap.to(trackEl, {
+					y: () => -(trackEl.scrollHeight - viewport.clientHeight),
 					ease: 'none',
 					onUpdate() {
-						const distance = track.scrollHeight - viewport.clientHeight;
-						const offset = -(gsap.getProperty(track, 'y') as number);
+						const distance = trackEl.scrollHeight - viewport.clientHeight;
+						const offset = -(gsap.getProperty(trackEl, 'y') as number);
 						active =
 							distance > 0
 								? Math.min(
@@ -67,44 +71,55 @@
 		<div class="details">
 			<span class="eyebrow">The selection</span>
 			<h2 id="squad-title">Featured<br />Squad 2026</h2>
-			<div class="counter" aria-hidden="true">
-				{String(active + 1).padStart(2, '0')}<span> / {players.length}</span>
-			</div>
-			<ol class="player-list" aria-label="Squad players">
-				{#each players as player, index (player.name)}
-					<li class:active={active === index} aria-current={active === index ? 'true' : undefined}>
-						<span>{String(index + 1).padStart(2, '0')}</span>{player.name}
-					</li>
-				{/each}
-			</ol>
+			{#if players.length > 0}
+				<div class="counter" aria-hidden="true">
+					{String(active + 1).padStart(2, '0')}<span> / {players.length}</span>
+				</div>
+				<ol class="player-list" aria-label="Squad players">
+					{#each players as player, index (player.name)}
+						<li
+							class:active={active === index}
+							aria-current={active === index ? 'true' : undefined}
+						>
+							<span>{String(index + 1).padStart(2, '0')}</span>{player.name}
+						</li>
+					{/each}
+				</ol>
+			{/if}
 		</div>
 		<div class="image-viewport" bind:this={viewport}>
-			<div class="image-track" bind:this={track}>
-				{#each players as player, index (player.name)}
-					<article class="player-card" aria-label={player.name}>
-						<div class="portrait">
-							<span class="portrait-number" aria-hidden="true"
-								>{String(index + 1).padStart(2, '0')}</span
-							>
-							<img
-								src={player.image_url}
-								alt={player.name}
-								width="288"
-								height="384"
-								loading={index === 0 ? 'eager' : 'lazy'}
-								decoding="async"
-								onerror={(event) => {
-									(event.currentTarget as HTMLImageElement).style.visibility = 'hidden';
-								}}
-							/>
-						</div>
-						<div class="player-info">
-							<span>{String(index + 1).padStart(2, '0')} / {players.length}</span>
-							<h3>{player.name}</h3>
-						</div>
-					</article>
-				{/each}
-			</div>
+			{#if players.length === 0}
+				<div class="showcase-fallback" role={loadError ? 'alert' : undefined}>
+					<p>{loadError ?? 'No players in the showcase yet.'}</p>
+				</div>
+			{:else}
+				<div class="image-track" bind:this={track}>
+					{#each players as player, index (player.name)}
+						<article class="player-card" aria-label={player.name}>
+							<div class="portrait">
+								<span class="portrait-number" aria-hidden="true"
+									>{String(index + 1).padStart(2, '0')}</span
+								>
+								<img
+									src={player.image_url}
+									alt={player.name}
+									width="288"
+									height="384"
+									loading={index === 0 ? 'eager' : 'lazy'}
+									decoding="async"
+									onerror={(event) => {
+										(event.currentTarget as HTMLImageElement).style.visibility = 'hidden';
+									}}
+								/>
+							</div>
+							<div class="player-info">
+								<span>{String(index + 1).padStart(2, '0')} / {players.length}</span>
+								<h3>{player.name}</h3>
+							</div>
+						</article>
+					{/each}
+				</div>
+			{/if}
 		</div>
 	</section>
 	<section class="outro">
@@ -211,6 +226,15 @@
 	.image-viewport {
 		height: 90svh;
 		overflow: hidden;
+	}
+	.showcase-fallback {
+		height: 100%;
+		display: grid;
+		place-items: center;
+		text-align: center;
+		padding: 2rem;
+		background: #294343;
+		opacity: 0.85;
 	}
 	.image-track {
 		width: 100%;
