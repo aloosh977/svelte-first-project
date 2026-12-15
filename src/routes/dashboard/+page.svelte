@@ -44,6 +44,8 @@
 
 	// real data passed from +page.server.ts
 	let availablePlayers = $derived(data.availablePlayers);
+	let profile = $derived(data.profile);
+	let copied = $state(false);
 	let searchQuery = $state('');
 	let filteredPlayers = $derived.by(() => {
 		const query = searchQuery.trim().toLowerCase();
@@ -54,6 +56,15 @@
 	let squadPlayerIds = $derived(new Set(userSquad.map((item) => item.player.id)));
 	let isSquadFull = $derived(userSquad.length >= 11);
 	let errorMessage = $derived(form?.error ?? data.loadError);
+	function copyShareLink() {
+		if (!profile) return;
+		const url = `${window.location.origin}${resolve('/squad/[username]', { username: profile.username })}`;
+		navigator.clipboard.writeText(url);
+		copied = true;
+		setTimeout(() => {
+			copied = false;
+		}, 2000);
+	}
 </script>
 
 <svelte:head>
@@ -75,6 +86,64 @@
 
 	{#if errorMessage}
 		<div class="error-banner" role="alert">{errorMessage}</div>
+	{/if}
+
+	{#if profile}
+		<section class="panel profile-panel">
+			<div class="profile-top">
+				<div>
+					<h2>Shareable Showcase</h2>
+					<p class="section-desc profile-desc">
+						Customize your public URL and share your starting XI.
+					</p>
+				</div>
+				<div class="share-actions">
+					<a
+						href={resolve('/squad/[username]', { username: profile.username })}
+						class="action-btn share-link"
+					>
+						View My Showcase ↗
+					</a>
+					<button type="button" class="action-btn add" onclick={copyShareLink}>
+						{copied ? 'Copied!' : 'Copy Share Link'}
+					</button>
+				</div>
+			</div>
+
+			{#if form?.profileError}
+				<div class="error-banner" role="alert">{form.profileError}</div>
+			{:else if form?.profileSaved}
+				<div class="success-banner" role="status">Profile settings saved.</div>
+			{/if}
+
+			<form method="POST" action="?/updateProfile" class="profile-form" use:enhance>
+				<label class="profile-field">
+					<span>Username</span>
+					<input
+						type="text"
+						name="username"
+						value={profile.username}
+						pattern={'[a-z0-9_-]{3,30}'}
+						required
+					/>
+				</label>
+				<label class="profile-field">
+					<span>Display Name</span>
+					<input
+						type="text"
+						name="displayName"
+						value={profile.display_name ?? ''}
+						placeholder="e.g. Ali Suleiman"
+						maxlength="50"
+					/>
+				</label>
+				<label class="profile-toggle">
+					<input type="checkbox" name="isPublic" checked={profile.is_public} />
+					<span>Public showcase</span>
+				</label>
+				<button type="submit" class="action-btn add save-profile-btn">Save Profile</button>
+			</form>
+		</section>
 	{/if}
 
 	<main class="dashboard-grid">
@@ -251,6 +320,116 @@
 		margin-bottom: 1.5rem;
 	}
 
+	.success-banner {
+		background: rgba(94, 234, 212, 0.1);
+		border: 1px solid rgba(94, 234, 212, 0.3);
+		color: #5eead4;
+		padding: 0.75rem 1rem;
+		border-radius: 8px;
+		font-size: 0.9rem;
+		margin-bottom: 1rem;
+	}
+
+	.profile-panel {
+		margin-bottom: 2rem;
+	}
+
+	.profile-top {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: space-between;
+		align-items: center;
+		gap: 1rem;
+		margin-bottom: 1.25rem;
+	}
+
+	.profile-desc {
+		margin-bottom: 0;
+	}
+
+	.share-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		align-items: center;
+	}
+
+	.share-link {
+		text-decoration: none;
+	}
+
+	.profile-form {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 1rem;
+		align-items: flex-end;
+	}
+
+	.profile-field {
+		display: flex;
+		flex-direction: column;
+		gap: 0.35rem;
+		flex: 1 1 180px;
+	}
+
+	.profile-field span {
+		font-size: 0.8rem;
+		color: rgba(245, 245, 220, 0.7);
+	}
+
+	.profile-field input {
+		background: rgba(20, 38, 38, 0.55);
+		border: 1px solid rgba(245, 245, 220, 0.16);
+		border-radius: 8px;
+		padding: 0.5rem 0.75rem;
+		color: #f5f5dc;
+		font-size: 0.9rem;
+		outline: none;
+		box-shadow: none;
+		transition:
+			border-color 0.2s ease,
+			box-shadow 0.2s ease;
+	}
+
+	.profile-field input:focus {
+		border-color: rgba(245, 245, 220, 0.65);
+		box-shadow: 0 0 0 2px rgba(245, 245, 220, 0.15);
+	}
+
+	.profile-toggle {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: 0.9rem;
+		padding: 0.55rem 0;
+		cursor: pointer;
+	}
+
+	.profile-toggle input[type='checkbox'] {
+		width: 1rem;
+		height: 1rem;
+		border-radius: 4px;
+		background-color: rgba(20, 38, 38, 0.65);
+		border: 1px solid rgba(245, 245, 220, 0.3);
+		color: #f5f5dc;
+		accent-color: #f5f5dc;
+		cursor: pointer;
+	}
+
+	.profile-toggle input[type='checkbox']:checked {
+		background-color: #294343;
+		border-color: #f5f5dc;
+	}
+
+	.profile-toggle input[type='checkbox']:focus {
+		outline: none;
+		box-shadow: 0 0 0 2px rgba(245, 245, 220, 0.2);
+	}
+
+	.save-profile-btn {
+		padding: 0.55rem 1rem;
+	}
+
 	.dashboard-grid {
 		display: grid;
 		grid-template-columns: 1fr 1fr;
@@ -340,7 +519,10 @@
 		color: #f5f5dc;
 		font-size: 0.9rem;
 		outline: none;
-		transition: border-color 0.2s ease;
+		box-shadow: none;
+		transition:
+			border-color 0.2s ease,
+			box-shadow 0.2s ease;
 	}
 
 	.search-input::placeholder {
@@ -348,7 +530,8 @@
 	}
 
 	.search-input:focus {
-		border-color: rgba(245, 245, 220, 0.5);
+		border-color: rgba(245, 245, 220, 0.65);
+		box-shadow: 0 0 0 2px rgba(245, 245, 220, 0.15);
 	}
 
 	.catalog-grid {
@@ -390,6 +573,13 @@
 		font-size: 0.8rem;
 		cursor: pointer;
 		transition: all 0.2s ease;
+	}
+
+	.action-btn:focus-visible,
+	.signout-btn:focus-visible,
+	.back-link:focus-visible {
+		outline: 2px solid rgba(245, 245, 220, 0.65);
+		outline-offset: 2px;
 	}
 
 	.action-btn:disabled {

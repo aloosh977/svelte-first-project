@@ -33,6 +33,31 @@ export type Database = {
 				};
 				Relationships: [];
 			};
+			profiles: {
+				Row: {
+					created_at: string;
+					display_name: string | null;
+					id: string;
+					is_public: boolean;
+					username: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					display_name?: string | null;
+					id: string;
+					is_public?: boolean;
+					username: string;
+				};
+				Update: {
+					created_at?: string;
+					display_name?: string | null;
+					id?: string;
+					is_public?: boolean;
+					username?: string;
+				};
+				Relationships: [];
+			};
 			usersSquads: {
 				Row: {
 					created_at: string;

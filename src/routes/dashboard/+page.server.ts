@@ -9,20 +9,29 @@ export const load: PageServerLoad = async ({ locals }) => {
 	}
 
 	// 2
-	const [{ data: availablePlayers, error: playersError }, { data: userSquad, error: squadError }] =
-		await Promise.all([
-			locals.supabase
-				.from('Players')
-				.select('id, name, image_url')
-				.order('name', { ascending: true }),
+	const [
+		{ data: availablePlayers, error: playersError },
+		{ data: userSquad, error: squadError },
+		{ data: profile, error: profileError }
+	] = await Promise.all([
+		locals.supabase
+			.from('Players')
+			.select('id, name, image_url')
+			.order('name', { ascending: true }),
 
-			// 3
-			locals.supabase
-				.from('usersSquads')
-				.select('id,order_index,player:player_id(id,name,image_url)')
-				.eq('user_id', user.id)
-				.order('order_index', { ascending: true })
-		]);
+		// 3
+		locals.supabase
+			.from('usersSquads')
+			.select('id,order_index,player:player_id(id,name,image_url)')
+			.eq('user_id', user.id)
+			.order('order_index', { ascending: true }),
+
+		locals.supabase
+			.from('profiles')
+			.select('id, username, display_name, is_public')
+			.eq('id', user.id)
+			.maybeSingle()
+	]);
 
 	if (playersError) {
 		console.error('Error fetching players: ', playersError.message);
@@ -30,9 +39,13 @@ export const load: PageServerLoad = async ({ locals }) => {
 	if (squadError) {
 		console.error('Error fetching user squad: ', squadError.message);
 	}
+	if (profileError) {
+		console.error('Error fetching user profile: ', profileError.message);
+	}
 
 	return {
 		user,
+		profile: profile ?? null,
 		availablePlayers: availablePlayers ?? [],
 		userSquad: userSquad ?? [],
 		loadError: playersError || squadError ? 'Failed to load squad data. Please refresh.' : null
@@ -131,5 +144,51 @@ export const actions: Actions = {
 		}
 
 		return { success: true };
+	},
+
+	updateProfile: async ({ request, locals }) => {
+		const { user, session } = await locals.safeGetSession();
+		if (!user || !session) {
+			return fail(401, { profileError: 'Unauthorized' });
+		}
+
+		const formData = await request.formData();
+		const username = formData.get('username')?.toString().trim().toLowerCase() ?? '';
+		const displayName = formData.get('displayName')?.toString().trim() ?? '';
+		const isPublic = formData.get('isPublic') === 'on';
+
+		if (!/^[a-z0-9_-]{3,30}$/.test(username)) {
+			return fail(400, {
+				profileError:
+					'Username must be 3–30 characters using only lowercase letters, numbers, - or _.'
+			});
+		}
+
+		if (displayName.length > 50) {
+			return fail(400, { profileError: 'Display name must be 50 characters or less.' });
+		}
+
+		const { error: updateError } = await locals.supabase
+			.from('profiles')
+			.update({
+				username,
+				display_name: displayName || null,
+				is_public: isPublic
+			})
+			.eq('id', user.id);
+
+		if (updateError) {
+			if (updateError.code === '23505') {
+				return fail(400, { profileError: 'That username is already taken.' });
+			}
+			console.error('[Profile Update Failed]', {
+				userId: user.id,
+				code: updateError.code,
+				message: updateError.message
+			});
+			return fail(500, { profileError: 'Failed to update profile.' });
+		}
+
+		return { profileSaved: true };
 	}
 };
