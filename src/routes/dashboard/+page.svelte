@@ -1,6 +1,9 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
+	import PitchLineup from '$lib/PitchLineup.svelte';
+	import { FORMATIONS, type PlayerPosition } from '$lib/formations';
 
 	//
 	let { data, form } = $props();
@@ -47,15 +50,52 @@
 	let profile = $derived(data.profile);
 	let copied = $state(false);
 	let searchQuery = $state('');
+	let positionFilter = $state<'ALL' | PlayerPosition>('ALL');
+	let viewMode = $state<'pitch' | 'list'>('pitch');
+	let selectedFormation = $derived(profile?.formation ?? '4-3-3');
+	let selectedSlotIndex = $state<number | null>(null);
+	let swapFirstId = $state<number>(0);
+	let swapSecondId = $state<number>(0);
+	let swapFormEl: HTMLFormElement | undefined = $state();
+	let formationFormEl: HTMLFormElement | undefined = $state();
+
 	let filteredPlayers = $derived.by(() => {
 		const query = searchQuery.trim().toLowerCase();
-		if (!query) return availablePlayers;
-		return availablePlayers.filter((player) => player.name.toLowerCase().includes(query));
+		return availablePlayers.filter((player) => {
+			if (positionFilter !== 'ALL' && player.position !== positionFilter) {
+				return false;
+			}
+			if (query && !player.name.toLowerCase().includes(query)) {
+				return false;
+			}
+			return true;
+		});
 	});
 	let userSquad = $derived([...data.userSquad]);
+	let pitchPlayers = $derived(userSquad.map((item) => item.player));
 	let squadPlayerIds = $derived(new Set(userSquad.map((item) => item.player.id)));
 	let isSquadFull = $derived(userSquad.length >= 11);
 	let errorMessage = $derived(form?.error ?? data.loadError);
+
+	async function handleSlotClick(slotIndex: number) {
+		if (selectedSlotIndex === null) {
+			selectedSlotIndex = slotIndex;
+			return;
+		}
+		if (selectedSlotIndex === slotIndex) {
+			selectedSlotIndex = null;
+			return;
+		}
+		const first = userSquad[selectedSlotIndex];
+		const second = userSquad[slotIndex];
+		selectedSlotIndex = null;
+		if (!first || !second) return;
+
+		swapFirstId = first.id;
+		swapSecondId = second.id;
+		await tick();
+		swapFormEl?.requestSubmit();
+	}
 	function copyShareLink() {
 		if (!profile) return;
 		const url = `${window.location.origin}${resolve('/squad/[username]', { username: profile.username })}`;
@@ -149,47 +189,149 @@
 	<main class="dashboard-grid">
 		<!-- Section 1: User's Current Squad -->
 		<section class="panel">
-			<h2>Your Active Squad ({userSquad.length}/11)</h2>
-			<p class="section-desc">These players will appear in your custom pinned scroll showcase.</p>
+			<div class="squad-header">
+				<div>
+					<h2>Your Active Squad ({userSquad.length}/11)</h2>
+					<p class="section-desc">
+						{viewMode === 'pitch'
+							? 'Tap two players on the pitch to swap their positions.'
+							: 'Manage your squad order or remove players.'}
+					</p>
+				</div>
+				<div class="view-toggle" role="group" aria-label="Squad view mode">
+					<button
+						type="button"
+						class="toggle-btn"
+						class:active={viewMode === 'pitch'}
+						onclick={() => (viewMode = 'pitch')}
+					>
+						Pitch
+					</button>
+					<button
+						type="button"
+						class="toggle-btn"
+						class:active={viewMode === 'list'}
+						onclick={() => (viewMode = 'list')}
+					>
+						List
+					</button>
+				</div>
+			</div>
 
-			<div class="squad-list">
-				{#each userSquad as item, index (item.id)}
-					<div class="squad-item">
-						<span class="index">{String(index + 1).padStart(2, '0')}</span>
-						<img src={item.player.image_url} alt={item.player.name} decoding="async" />
-						<span class="name">{item.player.name}</span>
-						<form
-							method="POST"
-							action="?/remove"
-							use:enhance={() => {
-								// 1. OPTIMISTIC UPDATE: Update local state immediately here before waiting for server
-								const removedIndex = userSquad.findIndex((squadItem) => squadItem.id === item.id);
-								const tempItem = item;
-								userSquad = userSquad.filter((squadItem) => squadItem.id !== item.id);
-
-								return async ({ result, update }) => {
-									if (result.type === 'failure' || result.type === 'error') {
-										// 2. ROLLBACK: If server failed, restore the item at its original position
-										userSquad = [
-											...userSquad.slice(0, removedIndex),
-											tempItem,
-											...userSquad.slice(removedIndex)
-										];
-									}
-									await update();
-								};
+			{#if profile}
+				<form
+					bind:this={formationFormEl}
+					method="POST"
+					action="?/updateFormation"
+					class="formation-bar"
+					use:enhance={() => {
+						return async ({ update }) => {
+							await update({ reset: false });
+						};
+					}}
+				>
+					<label class="formation-label">
+						<span>Formation</span>
+						<select
+							name="formation"
+							value={selectedFormation}
+							onchange={(e) => {
+								selectedFormation = e.currentTarget.value;
+								formationFormEl?.requestSubmit();
 							}}
 						>
-							<input type="hidden" value={item.id} name="squadPlayerId" />
-							<button class="action-btn remove" type="submit">Remove</button>
-						</form>
-					</div>
-				{:else}
-					{#if !data.loadError}
-						<div class="empty-state">Your squad is empty. Add players from the catalog below!</div>
+							{#each FORMATIONS as f (f.id)}
+								<option value={f.id}>{f.name}</option>
+							{/each}
+						</select>
+					</label>
+					{#if selectedSlotIndex !== null}
+						<span class="swap-hint">Select another player to swap</span>
 					{/if}
-				{/each}
-			</div>
+				</form>
+			{/if}
+
+			<form
+				bind:this={swapFormEl}
+				method="POST"
+				action="?/swap"
+				class="hidden-swap-form"
+				use:enhance={() => {
+					const idxA = userSquad.findIndex((i) => i.id === swapFirstId);
+					const idxB = userSquad.findIndex((i) => i.id === swapSecondId);
+					const previous = [...userSquad];
+					if (idxA !== -1 && idxB !== -1) {
+						const next = [...userSquad];
+						const temp = next[idxA];
+						next[idxA] = next[idxB];
+						next[idxB] = temp;
+						userSquad = next;
+					}
+					return async ({ result, update }) => {
+						if (result.type === 'failure' || result.type === 'error') {
+							userSquad = previous;
+						}
+						await update();
+					};
+				}}
+			>
+				<input type="hidden" name="firstId" value={swapFirstId} />
+				<input type="hidden" name="secondId" value={swapSecondId} />
+			</form>
+
+			{#if viewMode === 'pitch'}
+				<PitchLineup
+					players={pitchPlayers}
+					formationId={selectedFormation}
+					interactive={true}
+					selectedIndex={selectedSlotIndex}
+					onSlotClick={handleSlotClick}
+				/>
+			{:else}
+				<div class="squad-list">
+					{#each userSquad as item, index (item.id)}
+						<div class="squad-item">
+							<span class="index">{String(index + 1).padStart(2, '0')}</span>
+							<img src={item.player.image_url} alt={item.player.name} decoding="async" />
+							<span class="name">{item.player.name}</span>
+							{#if item.player.position}
+								<span class="pos-pill">{item.player.position}</span>
+							{/if}
+							<form
+								method="POST"
+								action="?/remove"
+								use:enhance={() => {
+									// 1. OPTIMISTIC UPDATE: Update local state immediately here before waiting for server
+									const removedIndex = userSquad.findIndex((squadItem) => squadItem.id === item.id);
+									const tempItem = item;
+									userSquad = userSquad.filter((squadItem) => squadItem.id !== item.id);
+
+									return async ({ result, update }) => {
+										if (result.type === 'failure' || result.type === 'error') {
+											// 2. ROLLBACK: If server failed, restore the item at its original position
+											userSquad = [
+												...userSquad.slice(0, removedIndex),
+												tempItem,
+												...userSquad.slice(removedIndex)
+											];
+										}
+										await update();
+									};
+								}}
+							>
+								<input type="hidden" value={item.id} name="squadPlayerId" />
+								<button class="action-btn remove" type="submit">Remove</button>
+							</form>
+						</div>
+					{:else}
+						{#if !data.loadError}
+							<div class="empty-state">
+								Your squad is empty. Add players from the catalog below!
+							</div>
+						{/if}
+					{/each}
+				</div>
+			{/if}
 		</section>
 
 		<!-- Section 2: Global Player Catalog -->
@@ -205,6 +347,18 @@
 					aria-label="Search available players"
 					class="search-input"
 				/>
+				<div class="pos-filters" role="group" aria-label="Filter by position">
+					{#each ['ALL', 'GK', 'DEF', 'MID', 'FWD'] as pos (pos)}
+						<button
+							type="button"
+							class="pos-filter-btn"
+							class:active={positionFilter === pos}
+							onclick={() => (positionFilter = pos as 'ALL' | PlayerPosition)}
+						>
+							{pos}
+						</button>
+					{/each}
+				</div>
 			</div>
 
 			<div class="catalog-grid">
@@ -472,6 +626,82 @@
 		margin-bottom: 1.5rem;
 	}
 
+	.squad-header {
+		display: flex;
+		justify-content: space-between;
+		align-items: flex-start;
+		gap: 1rem;
+		margin-bottom: 0.75rem;
+	}
+
+	.squad-header .section-desc {
+		margin-bottom: 0;
+	}
+
+	.view-toggle {
+		display: inline-flex;
+		border: 1px solid rgba(245, 245, 220, 0.2);
+		border-radius: 8px;
+		overflow: hidden;
+	}
+
+	.toggle-btn {
+		background: transparent;
+		border: none;
+		color: rgba(245, 245, 220, 0.7);
+		padding: 0.35rem 0.75rem;
+		font-size: 0.8rem;
+		cursor: pointer;
+		transition: all 0.15s ease;
+	}
+
+	.toggle-btn.active {
+		background: #f5f5dc;
+		color: #1a2e2e;
+		font-weight: 600;
+	}
+
+	.formation-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+		margin-bottom: 1rem;
+	}
+
+	.formation-label {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: 0.85rem;
+		color: rgba(245, 245, 220, 0.75);
+	}
+
+	.formation-label select {
+		background: rgba(20, 38, 38, 0.75);
+		border: 1px solid rgba(245, 245, 220, 0.2);
+		border-radius: 8px;
+		padding: 0.35rem 2rem 0.35rem 0.75rem;
+		color: #f5f5dc;
+		font-size: 0.85rem;
+		outline: none;
+	}
+
+	.formation-label select:focus {
+		border-color: rgba(245, 245, 220, 0.65);
+		box-shadow: 0 0 0 2px rgba(245, 245, 220, 0.15);
+	}
+
+	.swap-hint {
+		font-size: 0.8rem;
+		color: #5eead4;
+	}
+
+	.hidden-swap-form {
+		display: none;
+	}
+
 	.squad-list {
 		display: flex;
 		flex-direction: column;
@@ -506,8 +736,44 @@
 		font-weight: 500;
 	}
 
+	.pos-pill {
+		font-size: 0.7rem;
+		font-weight: 600;
+		padding: 0.15rem 0.45rem;
+		border-radius: 999px;
+		border: 1px solid rgba(245, 245, 220, 0.2);
+		color: rgba(245, 245, 220, 0.75);
+	}
+
 	.search-bar {
+		display: flex;
+		flex-direction: column;
+		gap: 0.75rem;
 		margin-bottom: 1.25rem;
+	}
+
+	.pos-filters {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.4rem;
+	}
+
+	.pos-filter-btn {
+		background: transparent;
+		border: 1px solid rgba(245, 245, 220, 0.18);
+		color: rgba(245, 245, 220, 0.7);
+		padding: 0.25rem 0.65rem;
+		border-radius: 999px;
+		font-size: 0.75rem;
+		cursor: pointer;
+		transition: all 0.15s ease;
+	}
+
+	.pos-filter-btn.active {
+		background: #f5f5dc;
+		color: #1a2e2e;
+		border-color: #f5f5dc;
+		font-weight: 600;
 	}
 
 	.search-input {

@@ -1,5 +1,6 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
+import { isValidFormation } from '$lib/formations';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	// 1 Ensure user is authenticated
@@ -16,19 +17,19 @@ export const load: PageServerLoad = async ({ locals }) => {
 	] = await Promise.all([
 		locals.supabase
 			.from('Players')
-			.select('id, name, image_url')
+			.select('id, name, image_url, position')
 			.order('name', { ascending: true }),
 
 		// 3
 		locals.supabase
 			.from('usersSquads')
-			.select('id,order_index,player:player_id(id,name,image_url)')
+			.select('id,order_index,player:player_id(id,name,image_url,position)')
 			.eq('user_id', user.id)
 			.order('order_index', { ascending: true }),
 
 		locals.supabase
 			.from('profiles')
-			.select('id, username, display_name, is_public')
+			.select('id, username, display_name, is_public, formation')
 			.eq('id', user.id)
 			.maybeSingle()
 	]);
@@ -190,5 +191,83 @@ export const actions: Actions = {
 		}
 
 		return { profileSaved: true };
+	},
+
+	updateFormation: async ({ request, locals }) => {
+		const { user, session } = await locals.safeGetSession();
+		if (!user || !session) {
+			return fail(401, { error: 'Unauthorized' });
+		}
+
+		const formData = await request.formData();
+		const formation = formData.get('formation')?.toString().trim() ?? '';
+
+		if (!isValidFormation(formation)) {
+			return fail(400, { error: 'Invalid formation selected.' });
+		}
+
+		const { error: updateError } = await locals.supabase
+			.from('profiles')
+			.update({ formation })
+			.eq('id', user.id);
+
+		if (updateError) {
+			console.error('[Formation Update Failed]', updateError);
+			return fail(500, { error: 'Failed to update formation.' });
+		}
+
+		return { success: true };
+	},
+
+	swap: async ({ request, locals }) => {
+		const { user, session } = await locals.safeGetSession();
+		if (!user || !session) {
+			return fail(401, { error: 'Unauthorized' });
+		}
+
+		const formData = await request.formData();
+		const firstId = Number(formData.get('firstId'));
+		const secondId = Number(formData.get('secondId'));
+
+		if (
+			!Number.isInteger(firstId) ||
+			firstId <= 0 ||
+			!Number.isInteger(secondId) ||
+			secondId <= 0 ||
+			firstId === secondId
+		) {
+			return fail(400, { error: 'Two valid squad slots are required to swap.' });
+		}
+
+		const { data: rows, error: fetchError } = await locals.supabase
+			.from('usersSquads')
+			.select('id, order_index')
+			.eq('user_id', user.id)
+			.in('id', [firstId, secondId]);
+
+		if (fetchError || !rows || rows.length !== 2) {
+			return fail(400, { error: 'Could not find both players in your squad.' });
+		}
+
+		const [a, b] = rows;
+		const [{ error: errA }, { error: errB }] = await Promise.all([
+			locals.supabase
+				.from('usersSquads')
+				.update({ order_index: b.order_index })
+				.eq('id', a.id)
+				.eq('user_id', user.id),
+			locals.supabase
+				.from('usersSquads')
+				.update({ order_index: a.order_index })
+				.eq('id', b.id)
+				.eq('user_id', user.id)
+		]);
+
+		if (errA || errB) {
+			console.error('[Squad Swap Failed]', { errA, errB });
+			return fail(500, { error: 'Failed to swap player positions.' });
+		}
+
+		return { success: true };
 	}
 };

@@ -3,14 +3,17 @@
 	import { resolve } from '$app/paths';
 	import gsap from 'gsap';
 	import { ScrollTrigger } from 'gsap/dist/ScrollTrigger';
+	import PitchLineup from '$lib/PitchLineup.svelte';
 
 	export interface ShowcasePlayer {
 		name: string;
 		image_url: string;
+		position?: string | null;
 	}
 
 	interface Props {
 		players: ShowcasePlayer[];
+		formationId?: string | null;
 		loadError?: string | null;
 		eyebrow?: string;
 		titleLine1?: string;
@@ -24,6 +27,7 @@
 
 	let {
 		players,
+		formationId = '4-3-3',
 		loadError = null,
 		eyebrow = 'Squad Showcase / 2026',
 		titleLine1 = "Ali Suleiman's",
@@ -149,6 +153,15 @@
 			{/if}
 		</div>
 	</section>
+	{#if players.length > 0}
+		<section class="tactical-section" aria-label="Tactical Formation Lineup">
+			<div class="tactical-inner">
+				<span class="eyebrow">Tactical Lineup</span>
+				<h2>Starting XI</h2>
+				<PitchLineup {players} {formationId} />
+			</div>
+		</section>
+	{/if}
 	<section class="outro">
 		<p>Thanks for visiting</p>
 		<div class="intro-actions">
@@ -181,6 +194,18 @@
 		flex-wrap: wrap;
 		justify-content: center;
 		gap: 1.5rem 2.5rem;
+	}
+	.tactical-section {
+		padding: 6rem 6vw;
+		display: flex;
+		justify-content: center;
+	}
+	.tactical-inner {
+		width: 100%;
+		max-width: 680px;
+	}
+	.tactical-inner h2 {
+		margin-bottom: 1.5rem;
 	}
 	.eyebrow {
 		font-size: 0.75rem;

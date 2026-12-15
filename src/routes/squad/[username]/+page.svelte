@@ -15,6 +15,7 @@
 
 <SquadShowcase
 	players={data.players}
+	formationId={data.profile.formation}
 	loadError={data.loadError}
 	eyebrow="@{data.profile.username} / Squad Showcase"
 	titleLine1="{ownerName}'s"

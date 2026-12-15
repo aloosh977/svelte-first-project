@@ -6,7 +6,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 	const { data: profile, error: profileError } = await locals.supabase
 		.from('profiles')
-		.select('id, username, display_name, is_public')
+		.select('id, username, display_name, is_public, formation')
 		.eq('username', username)
 		.maybeSingle();
 
@@ -21,7 +21,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 	const { data: squadRows, error: squadError } = await locals.supabase
 		.from('usersSquads')
-		.select('order_index, player:player_id(name, image_url)')
+		.select('order_index, player:player_id(name, image_url, position)')
 		.eq('user_id', profile.id)
 		.order('order_index', { ascending: true });
 
@@ -31,7 +31,10 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 	const players = (squadRows ?? [])
 		.map((row) => row.player)
-		.filter((player): player is { name: string; image_url: string } => player !== null);
+		.filter(
+			(player): player is { name: string; image_url: string; position: string | null } =>
+				player !== null
+		);
 
 	return {
 		profile,

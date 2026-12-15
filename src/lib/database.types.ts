@@ -15,6 +15,7 @@ export type Database = {
 					image_url: string;
 					name: string;
 					order_index: number;
+					position: string | null;
 				};
 				ComputedFields: never;
 				Insert: {
@@ -23,6 +24,7 @@ export type Database = {
 					image_url: string;
 					name: string;
 					order_index?: number;
+					position?: string | null;
 				};
 				Update: {
 					created_at?: string;
@@ -30,6 +32,7 @@ export type Database = {
 					image_url?: string;
 					name?: string;
 					order_index?: number;
+					position?: string | null;
 				};
 				Relationships: [];
 			};
@@ -37,6 +40,7 @@ export type Database = {
 				Row: {
 					created_at: string;
 					display_name: string | null;
+					formation: string;
 					id: string;
 					is_public: boolean;
 					username: string;
@@ -45,6 +49,7 @@ export type Database = {
 				Insert: {
 					created_at?: string;
 					display_name?: string | null;
+					formation?: string;
 					id: string;
 					is_public?: boolean;
 					username: string;
@@ -52,6 +57,7 @@ export type Database = {
 				Update: {
 					created_at?: string;
 					display_name?: string | null;
+					formation?: string;
 					id?: string;
 					is_public?: boolean;
 					username?: string;
