@@ -14,6 +14,7 @@
 
 <SquadShowcase
 	players={data.players}
+	formationId={data.formation}
 	loadError={data.loadError}
 	isSignedIn={Boolean(data.session)}
 />
