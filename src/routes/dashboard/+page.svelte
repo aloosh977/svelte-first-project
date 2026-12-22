@@ -57,6 +57,9 @@
 	let swapFirstId = $state<number>(0);
 	let swapSecondId = $state<number>(0);
 	let swapFormEl: HTMLFormElement | undefined = $state();
+	let moveSquadPlayerId = $state<number>(0);
+	let moveTargetSlot = $state<number>(0);
+	let moveFormEl: HTMLFormElement | undefined = $state();
 	let formationFormEl: HTMLFormElement | undefined = $state();
 
 	let filteredPlayers = $derived.by(() => {
@@ -72,12 +75,23 @@
 		});
 	});
 	let userSquad = $derived([...data.userSquad]);
-	let pitchPlayers = $derived(userSquad.map((item) => item.player));
+	let pitchPlayers = $derived(
+		userSquad.map((item) => ({ ...item.player, order_index: item.order_index }))
+	);
 	let squadPlayerIds = $derived(new Set(userSquad.map((item) => item.player.id)));
 	let isSquadFull = $derived(userSquad.length >= 11);
 	let errorMessage = $derived(form?.error ?? data.loadError);
 
+	function getNextOpenSlot(): number {
+		const used = new Set(userSquad.map((item) => item.order_index));
+		for (let slot = 1; slot <= 11; slot++) {
+			if (!used.has(slot)) return slot;
+		}
+		return 11;
+	}
+
 	async function handleSlotClick(slotIndex: number) {
+		const targetSlot = slotIndex + 1;
 		if (selectedSlotIndex === null) {
 			selectedSlotIndex = slotIndex;
 			return;
@@ -86,15 +100,23 @@
 			selectedSlotIndex = null;
 			return;
 		}
-		const first = userSquad[selectedSlotIndex];
-		const second = userSquad[slotIndex];
+		const firstSlot = selectedSlotIndex + 1;
+		const first = userSquad.find((item) => item.order_index === firstSlot);
+		const second = userSquad.find((item) => item.order_index === targetSlot);
 		selectedSlotIndex = null;
-		if (!first || !second) return;
+		if (!first) return;
 
-		swapFirstId = first.id;
-		swapSecondId = second.id;
-		await tick();
-		swapFormEl?.requestSubmit();
+		if (second) {
+			swapFirstId = first.id;
+			swapSecondId = second.id;
+			await tick();
+			swapFormEl?.requestSubmit();
+		} else {
+			moveSquadPlayerId = first.id;
+			moveTargetSlot = targetSlot;
+			await tick();
+			moveFormEl?.requestSubmit();
+		}
 	}
 	function copyShareLink() {
 		if (!profile) return;
@@ -246,7 +268,7 @@
 						</select>
 					</label>
 					{#if selectedSlotIndex !== null}
-						<span class="swap-hint">Select another player to swap</span>
+						<span class="swap-hint">Tap another player to swap, or an open slot to move</span>
 					{/if}
 				</form>
 			{/if}
@@ -257,15 +279,19 @@
 				action="?/swap"
 				class="hidden-swap-form"
 				use:enhance={() => {
-					const idxA = userSquad.findIndex((i) => i.id === swapFirstId);
-					const idxB = userSquad.findIndex((i) => i.id === swapSecondId);
 					const previous = [...userSquad];
-					if (idxA !== -1 && idxB !== -1) {
-						const next = [...userSquad];
-						const temp = next[idxA];
-						next[idxA] = next[idxB];
-						next[idxB] = temp;
-						userSquad = next;
+					const firstItem = userSquad.find((i) => i.id === swapFirstId);
+					const secondItem = userSquad.find((i) => i.id === swapSecondId);
+					if (firstItem && secondItem) {
+						const firstOrder = firstItem.order_index;
+						const secondOrder = secondItem.order_index;
+						userSquad = userSquad
+							.map((item) => {
+								if (item.id === firstItem.id) return { ...item, order_index: secondOrder };
+								if (item.id === secondItem.id) return { ...item, order_index: firstOrder };
+								return item;
+							})
+							.sort((a, b) => a.order_index - b.order_index);
 					}
 					return async ({ result, update }) => {
 						if (result.type === 'failure' || result.type === 'error') {
@@ -279,6 +305,30 @@
 				<input type="hidden" name="secondId" value={swapSecondId} />
 			</form>
 
+			<form
+				bind:this={moveFormEl}
+				method="POST"
+				action="?/moveSlot"
+				class="hidden-swap-form"
+				use:enhance={() => {
+					const previous = [...userSquad];
+					userSquad = userSquad
+						.map((item) =>
+							item.id === moveSquadPlayerId ? { ...item, order_index: moveTargetSlot } : item
+						)
+						.sort((a, b) => a.order_index - b.order_index);
+					return async ({ result, update }) => {
+						if (result.type === 'failure' || result.type === 'error') {
+							userSquad = previous;
+						}
+						await update();
+					};
+				}}
+			>
+				<input type="hidden" name="squadPlayerId" value={moveSquadPlayerId} />
+				<input type="hidden" name="targetSlot" value={moveTargetSlot} />
+			</form>
+
 			{#if viewMode === 'pitch'}
 				<PitchLineup
 					players={pitchPlayers}
@@ -289,9 +339,9 @@
 				/>
 			{:else}
 				<div class="squad-list">
-					{#each userSquad as item, index (item.id)}
+					{#each userSquad as item (item.id)}
 						<div class="squad-item">
-							<span class="index">{String(index + 1).padStart(2, '0')}</span>
+							<span class="index">{String(item.order_index).padStart(2, '0')}</span>
 							<img src={item.player.image_url} alt={item.player.name} decoding="async" />
 							<span class="name">{item.player.name}</span>
 							{#if item.player.position}
@@ -376,9 +426,15 @@
 										cancel();
 										return;
 									}
-									// 1. OPTIMISTIC UPDATE: Update local state immediately here before waiting for server
-									let newPlayer = { id: Date.now(), order_index: 11, player: player };
-									userSquad = [...userSquad, newPlayer];
+									// 1. OPTIMISTIC UPDATE: Update local state immediately using the first open slot (1..11)
+									let newPlayer = {
+										id: Date.now(),
+										order_index: getNextOpenSlot(),
+										player: player
+									};
+									userSquad = [...userSquad, newPlayer].sort(
+										(a, b) => a.order_index - b.order_index
+									);
 									return async ({ result, update }) => {
 										if (result.type === 'failure' || result.type === 'error') {
 											// 2. ROLLBACK: If server failed (e.g. squad full), undo the local state change!

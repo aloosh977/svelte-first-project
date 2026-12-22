@@ -27,11 +27,18 @@ export const load: PageServerLoad = async ({ locals }) => {
 		}
 
 		const squadPlayers = (squadRows ?? [])
-			.map((row) => row.player)
 			.filter(
-				(player): player is { name: string; image_url: string; position: string | null } =>
-					player !== null
-			);
+				(
+					row
+				): row is {
+					order_index: number;
+					player: { name: string; image_url: string; position: string | null };
+				} => row.player !== null
+			)
+			.map((row) => ({
+				...row.player,
+				order_index: row.order_index
+			}));
 
 		if (squadPlayers.length > 0) {
 			return {

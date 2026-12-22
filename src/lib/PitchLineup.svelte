@@ -6,6 +6,7 @@
 		name: string;
 		image_url: string;
 		position?: string | null;
+		order_index?: number;
 	}
 
 	interface Props {
@@ -32,9 +33,23 @@
 	}
 
 	/**
-	 * Map players[0..10] from Goalkeeper (index 0) up to Forwards (top),
-	 * while rendering rows top-to-bottom (FWD -> MID -> DEF -> GK).
+	 * Map players into fixed slots 1..11 using order_index (falling back to array index + 1).
+	 * Rows are ordered from Goalkeeper (slot 1) at the bottom up to Forwards (top).
 	 */
+	let slotMap = $derived.by(() => {
+		const map: Record<number, PitchPlayer> = {};
+		players.forEach((player, index) => {
+			const slot =
+				player.order_index && player.order_index >= 1 && player.order_index <= 11
+					? player.order_index
+					: index + 1;
+			if (!(slot in map)) {
+				map[slot] = player;
+			}
+		});
+		return map;
+	});
+
 	let renderedRows = $derived.by<RenderedRow[]>(() => {
 		const bottomUp = [...formation.rows].reverse();
 		let cursor = 0;
@@ -45,7 +60,7 @@
 				return {
 					slotIndex,
 					label,
-					player: players[slotIndex] ?? null
+					player: slotMap[slotIndex + 1] ?? null
 				};
 			});
 			return { row, slots };
@@ -115,6 +130,16 @@
 								</div>
 								<span class="player-name">{slot.player?.name}</span>
 							</div>
+						{:else if interactive && selectedIndex !== null}
+							<button
+								type="button"
+								class="player-node empty interactive-empty"
+								onclick={() => onSlotClick?.(slot.slotIndex)}
+								title="Move player to {slot.label}"
+							>
+								<div class="empty-circle">{slot.label}</div>
+								<span class="empty-label">Move here</span>
+							</button>
 						{:else}
 							<div class="player-node empty">
 								<div class="empty-circle">{slot.label}</div>
@@ -376,6 +401,27 @@
 	.empty-label {
 		font-size: 0.65rem;
 		color: rgba(245, 245, 220, 0.35);
+	}
+
+	.player-node.interactive-empty {
+		cursor: pointer;
+	}
+
+	.player-node.interactive-empty .empty-circle {
+		border-color: rgba(94, 234, 212, 0.6);
+		color: #5eead4;
+		transition:
+			background-color 0.15s ease,
+			transform 0.15s ease;
+	}
+
+	.player-node.interactive-empty:hover .empty-circle {
+		background-color: rgba(94, 234, 212, 0.12);
+		transform: translateY(-2px);
+	}
+
+	.player-node.interactive-empty .empty-label {
+		color: rgba(94, 234, 212, 0.85);
 	}
 
 	@media (max-width: 520px) {

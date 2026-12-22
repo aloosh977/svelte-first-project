@@ -9,6 +9,7 @@
 		name: string;
 		image_url: string;
 		position?: string | null;
+		order_index?: number;
 	}
 
 	interface Props {

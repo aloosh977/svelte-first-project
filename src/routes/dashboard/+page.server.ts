@@ -269,5 +269,55 @@ export const actions: Actions = {
 		}
 
 		return { success: true };
+	},
+
+	moveSlot: async ({ request, locals }) => {
+		const { user, session } = await locals.safeGetSession();
+		if (!user || !session) {
+			return fail(401, { error: 'Unauthorized' });
+		}
+
+		const formData = await request.formData();
+		const squadPlayerId = Number(formData.get('squadPlayerId'));
+		const targetSlot = Number(formData.get('targetSlot'));
+
+		if (
+			!Number.isInteger(squadPlayerId) ||
+			squadPlayerId <= 0 ||
+			!Number.isInteger(targetSlot) ||
+			targetSlot < 1 ||
+			targetSlot > 11
+		) {
+			return fail(400, { error: 'Invalid player or target slot.' });
+		}
+
+		const { data: occupant, error: checkError } = await locals.supabase
+			.from('usersSquads')
+			.select('id')
+			.eq('user_id', user.id)
+			.eq('order_index', targetSlot)
+			.maybeSingle();
+
+		if (checkError) {
+			console.error('[Squad Move Check Failed]', checkError);
+			return fail(500, { error: 'Failed to move player.' });
+		}
+
+		if (occupant && occupant.id !== squadPlayerId) {
+			return fail(400, { error: 'Target slot is already occupied.' });
+		}
+
+		const { error: updateError } = await locals.supabase
+			.from('usersSquads')
+			.update({ order_index: targetSlot })
+			.eq('id', squadPlayerId)
+			.eq('user_id', user.id);
+
+		if (updateError) {
+			console.error('[Squad Move Failed]', updateError);
+			return fail(500, { error: 'Failed to move player.' });
+		}
+
+		return { success: true };
 	}
 };
