@@ -1,6 +1,23 @@
 import { fail, redirect } from '@sveltejs/kit';
 import type { PageServerLoad, Actions } from './$types';
 import { isValidFormation } from '$lib/formations';
+import type { ClubInfo, CountryInfo } from '$lib/playerTypes';
+
+export interface DashboardPlayer {
+	id: number;
+	name: string;
+	image_url: string;
+	position: string | null;
+	shirt_number: number | null;
+	club: ClubInfo | null;
+	country: CountryInfo | null;
+}
+
+export interface DashboardSquadItem {
+	id: number;
+	order_index: number;
+	player: DashboardPlayer;
+}
 
 export const load: PageServerLoad = async ({ locals }) => {
 	// 1 Ensure user is authenticated
@@ -17,13 +34,17 @@ export const load: PageServerLoad = async ({ locals }) => {
 	] = await Promise.all([
 		locals.supabase
 			.from('Players')
-			.select('id, name, image_url, position')
+			.select(
+				'id, name, image_url, position, shirt_number, club:club_id(name, short_name, logo_url), country:country_code(code, name)'
+			)
 			.order('name', { ascending: true }),
 
 		// 3
 		locals.supabase
 			.from('usersSquads')
-			.select('id,order_index,player:player_id(id,name,image_url,position)')
+			.select(
+				'id,order_index,player:player_id(id,name,image_url,position,shirt_number,club:club_id(name,short_name,logo_url),country:country_code(code,name))'
+			)
 			.eq('user_id', user.id)
 			.order('order_index', { ascending: true }),
 
@@ -44,11 +65,27 @@ export const load: PageServerLoad = async ({ locals }) => {
 		console.error('Error fetching user profile: ', profileError.message);
 	}
 
+	const normalizedSquad: DashboardSquadItem[] = (userSquad ?? []).flatMap((item) =>
+		item.player
+			? [
+					{
+						id: item.id,
+						order_index: item.order_index,
+						player: {
+							...item.player,
+							club: item.player.club ?? null,
+							country: item.player.country ?? null
+						}
+					}
+				]
+			: []
+	);
+
 	return {
 		user,
 		profile: profile ?? null,
-		availablePlayers: availablePlayers ?? [],
-		userSquad: userSquad ?? [],
+		availablePlayers: (availablePlayers ?? []) as DashboardPlayer[],
+		userSquad: normalizedSquad,
 		loadError: playersError || squadError ? 'Failed to load squad data. Please refresh.' : null
 	};
 };

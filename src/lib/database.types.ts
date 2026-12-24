@@ -8,33 +8,101 @@ export type Database = {
 	};
 	public: {
 		Tables: {
+			clubs: {
+				Row: {
+					created_at: string;
+					id: number;
+					logo_url: string | null;
+					name: string;
+					short_name: string | null;
+				};
+				ComputedFields: never;
+				Insert: {
+					created_at?: string;
+					id?: number;
+					logo_url?: string | null;
+					name: string;
+					short_name?: string | null;
+				};
+				Update: {
+					created_at?: string;
+					id?: number;
+					logo_url?: string | null;
+					name?: string;
+					short_name?: string | null;
+				};
+				Relationships: [];
+			};
+			countries: {
+				Row: {
+					code: string;
+					created_at: string;
+					name: string;
+				};
+				ComputedFields: never;
+				Insert: {
+					code: string;
+					created_at?: string;
+					name: string;
+				};
+				Update: {
+					code?: string;
+					created_at?: string;
+					name?: string;
+				};
+				Relationships: [];
+			};
 			Players: {
 				Row: {
+					club_id: number | null;
+					country_code: string | null;
 					created_at: string;
 					id: number;
 					image_url: string;
 					name: string;
 					order_index: number;
 					position: string | null;
+					shirt_number: number | null;
 				};
 				ComputedFields: never;
 				Insert: {
+					club_id?: number | null;
+					country_code?: string | null;
 					created_at?: string;
 					id?: number;
 					image_url: string;
 					name: string;
 					order_index?: number;
 					position?: string | null;
+					shirt_number?: number | null;
 				};
 				Update: {
+					club_id?: number | null;
+					country_code?: string | null;
 					created_at?: string;
 					id?: number;
 					image_url?: string;
 					name?: string;
 					order_index?: number;
 					position?: string | null;
+					shirt_number?: number | null;
 				};
-				Relationships: [];
+				Relationships: [
+					{
+						foreignKeyName: 'Players_club_id_fkey';
+						columns: ['club_id'];
+						isOneToOne: false;
+						referencedRelation: 'clubs';
+						referencedColumns: ['id'];
+					},
+					{
+						foreignKeyName: 'Players_country_code_fkey';
+						columns: ['country_code'];
+						isOneToOne: false;
+						referencedRelation: 'countries';
+						referencedColumns: ['code'];
+					}
+				];
 			};
 			profiles: {
 				Row: {

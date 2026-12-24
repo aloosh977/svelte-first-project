@@ -1,11 +1,15 @@
 <script lang="ts">
 	import { getFormation, type FormationRow } from '$lib/formations';
+	import type { ClubInfo, CountryInfo } from '$lib/playerTypes';
 
 	export interface PitchPlayer {
 		id?: number;
 		name: string;
 		image_url: string;
 		position?: string | null;
+		club?: ClubInfo | null;
+		country?: CountryInfo | null;
+		shirt_number?: number | null;
 		order_index?: number;
 	}
 
@@ -110,6 +114,22 @@
 										loading="lazy"
 										decoding="async"
 									/>
+									{#if slot.player?.country?.code}
+										<img
+											src={`https://flagcdn.com/${slot.player.country.code}.svg`}
+											alt={slot.player.country.name}
+											title={slot.player.country.name}
+											class="flag-dot"
+											loading="lazy"
+											decoding="async"
+											onerror={(event) => {
+												(event.currentTarget as HTMLImageElement).style.display = 'none';
+											}}
+										/>
+									{/if}
+									{#if slot.player?.shirt_number}
+										<span class="shirt-badge">{slot.player.shirt_number}</span>
+									{/if}
 									<span class="role-tag">{slot.label}</span>
 								</div>
 								<span class="player-name">{slot.player?.name}</span>
@@ -126,6 +146,22 @@
 										loading="lazy"
 										decoding="async"
 									/>
+									{#if slot.player?.country?.code}
+										<img
+											src={`https://flagcdn.com/${slot.player.country.code}.svg`}
+											alt={slot.player.country.name}
+											title={slot.player.country.name}
+											class="flag-dot"
+											loading="lazy"
+											decoding="async"
+											onerror={(event) => {
+												(event.currentTarget as HTMLImageElement).style.display = 'none';
+											}}
+										/>
+									{/if}
+									{#if slot.player?.shirt_number}
+										<span class="shirt-badge">{slot.player.shirt_number}</span>
+									{/if}
 									<span class="role-tag">{slot.label}</span>
 								</div>
 								<span class="player-name">{slot.player?.name}</span>
@@ -351,6 +387,36 @@
 		height: 100%;
 		object-fit: cover;
 		border-radius: 50%;
+	}
+
+	.avatar-wrap img.flag-dot {
+		position: absolute;
+		top: -3px;
+		left: -6px;
+		width: 18px;
+		height: 12px;
+		object-fit: cover;
+		border-radius: 2px;
+		border: 1px solid #142626;
+		background: #142626;
+	}
+
+	.shirt-badge {
+		position: absolute;
+		top: -4px;
+		right: -6px;
+		min-width: 18px;
+		height: 18px;
+		padding: 0 3px;
+		border-radius: 999px;
+		background: #f5f5dc;
+		color: #142626;
+		font-size: 0.6rem;
+		font-weight: 800;
+		display: grid;
+		place-items: center;
+		line-height: 1;
+		border: 1px solid #142626;
 	}
 
 	.role-tag {

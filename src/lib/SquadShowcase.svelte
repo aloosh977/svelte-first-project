@@ -4,13 +4,10 @@
 	import gsap from 'gsap';
 	import { ScrollTrigger } from 'gsap/dist/ScrollTrigger';
 	import PitchLineup from '$lib/PitchLineup.svelte';
+	import PlayerBadges from '$lib/PlayerBadges.svelte';
+	import type { PlayerWithMeta } from '$lib/playerTypes';
 
-	export interface ShowcasePlayer {
-		name: string;
-		image_url: string;
-		position?: string | null;
-		order_index?: number;
-	}
+	export type ShowcasePlayer = PlayerWithMeta;
 
 	interface Props {
 		players: ShowcasePlayer[];
@@ -130,7 +127,7 @@
 						<article class="player-card" aria-label={player.name}>
 							<div class="portrait">
 								<span class="portrait-number" aria-hidden="true"
-									>{String(index + 1).padStart(2, '0')}</span
+									>{String(player.shirt_number ?? index + 1).padStart(2, '0')}</span
 								>
 								<img
 									src={player.image_url}
@@ -145,7 +142,16 @@
 								/>
 							</div>
 							<div class="player-info">
-								<span>{String(index + 1).padStart(2, '0')} / {players.length}</span>
+								<div class="player-heading">
+									<span>{String(index + 1).padStart(2, '0')} / {players.length}</span>
+									<PlayerBadges
+										position={player.position}
+										club={player.club}
+										country={player.country}
+										showNames={true}
+										size="md"
+									/>
+								</div>
 								<h3>{player.name}</h3>
 							</div>
 						</article>
@@ -336,6 +342,11 @@
 		justify-content: space-between;
 		gap: 1rem;
 		padding: 1.25rem 0;
+	}
+	.player-heading {
+		display: flex;
+		flex-direction: column;
+		gap: 0.2rem;
 	}
 	.player-info span {
 		font-size: 0.75rem;

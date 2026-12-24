@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import PitchLineup from '$lib/PitchLineup.svelte';
+	import PlayerBadges from '$lib/PlayerBadges.svelte';
 	import { FORMATIONS, type PlayerPosition } from '$lib/formations';
 
 	//
@@ -68,8 +69,18 @@
 			if (positionFilter !== 'ALL' && player.position !== positionFilter) {
 				return false;
 			}
-			if (query && !player.name.toLowerCase().includes(query)) {
-				return false;
+			if (query) {
+				const haystack = [
+					player.name,
+					player.club?.name,
+					player.club?.short_name,
+					player.country?.name,
+					player.country?.code
+				]
+					.filter(Boolean)
+					.join(' ')
+					.toLowerCase();
+				if (!haystack.includes(query)) return false;
 			}
 			return true;
 		});
@@ -343,7 +354,13 @@
 						<div class="squad-item">
 							<span class="index">{String(item.order_index).padStart(2, '0')}</span>
 							<img src={item.player.image_url} alt={item.player.name} decoding="async" />
-							<span class="name">{item.player.name}</span>
+							<span class="name">
+								{item.player.name}
+								{#if item.player.shirt_number}
+									<span class="shirt-num">#{item.player.shirt_number}</span>
+								{/if}
+								<PlayerBadges club={item.player.club} country={item.player.country} />
+							</span>
 							{#if item.player.position}
 								<span class="pos-pill">{item.player.position}</span>
 							{/if}
@@ -393,7 +410,7 @@
 				<input
 					type="search"
 					bind:value={searchQuery}
-					placeholder="Search players..."
+					placeholder="Search by name, club, or nationality..."
 					aria-label="Search available players"
 					class="search-input"
 				/>
@@ -417,7 +434,17 @@
 					<div class="catalog-card">
 						<img src={player.image_url} alt={player.name} loading="lazy" decoding="async" />
 						<div class="catalog-info">
-							<span>{player.name}</span>
+							<span class="catalog-name">
+								{player.name}
+								{#if player.shirt_number}
+									<span class="shirt-num">#{player.shirt_number}</span>
+								{/if}
+							</span>
+							<PlayerBadges
+								position={player.position}
+								club={player.club}
+								country={player.country}
+							/>
 							<form
 								method="POST"
 								action="?/add"
@@ -790,6 +817,24 @@
 	.name {
 		flex: 1;
 		font-weight: 500;
+		display: flex;
+		align-items: baseline;
+		flex-wrap: wrap;
+		gap: 0.35rem;
+	}
+
+	.shirt-num {
+		font-size: 0.72rem;
+		font-variant-numeric: tabular-nums;
+		color: rgba(245, 245, 220, 0.55);
+		font-weight: 600;
+	}
+
+	.catalog-name {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: 0.35rem;
 	}
 
 	.pos-pill {

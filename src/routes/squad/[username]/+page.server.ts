@@ -1,5 +1,6 @@
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
+import { PLAYER_META_SELECT, type PlayerWithMeta } from '$lib/playerTypes';
 
 export const load: PageServerLoad = async ({ params, locals }) => {
 	const username = params.username.trim().toLowerCase();
@@ -21,7 +22,7 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 
 	const { data: squadRows, error: squadError } = await locals.supabase
 		.from('usersSquads')
-		.select('order_index, player:player_id(name, image_url, position)')
+		.select(`order_index, player:player_id(${PLAYER_META_SELECT})`)
 		.eq('user_id', profile.id)
 		.order('order_index', { ascending: true });
 
@@ -29,19 +30,18 @@ export const load: PageServerLoad = async ({ params, locals }) => {
 		console.error('[Public Squad Load Error]', squadError);
 	}
 
-	const players = (squadRows ?? [])
-		.filter(
-			(
-				row
-			): row is {
-				order_index: number;
-				player: { name: string; image_url: string; position: string | null };
-			} => row.player !== null
-		)
-		.map((row) => ({
-			...row.player,
-			order_index: row.order_index
-		}));
+	const players: PlayerWithMeta[] = (squadRows ?? []).flatMap((row) =>
+		row.player
+			? [
+					{
+						...row.player,
+						club: row.player.club ?? null,
+						country: row.player.country ?? null,
+						order_index: row.order_index
+					}
+				]
+			: []
+	);
 
 	return {
 		profile,
