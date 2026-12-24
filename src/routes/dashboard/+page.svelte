@@ -141,7 +141,7 @@
 </script>
 
 <svelte:head>
-	<title>Your Squade</title>
+	<title>Your Squad</title>
 </svelte:head>
 
 <div class="dashboard-wrapper">
