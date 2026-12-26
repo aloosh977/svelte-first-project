@@ -21,3 +21,6 @@ Thumbs.db
 # Vite
 vite.config.js.timestamp-*
 vite.config.ts.timestamp-*
+
+# Local asset staging (uploaded to Supabase Storage)
+/club-logos-upload/
