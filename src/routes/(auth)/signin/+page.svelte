@@ -1,5 +1,6 @@
 <script lang="ts">
 	// Logic will go here later
+	import { enhance } from '$app/forms';
 	import { page } from '$app/state'; // used to grabe query from url and it is used only for confirm notify
 	import { onMount } from 'svelte';
 	import { goto } from '$app/navigation';
@@ -9,6 +10,7 @@
 	let { form } = $props();
 
 	let isRegistered = $state(false);
+	let submitting = $state(false);
 	onMount(() => {
 		if (page.url.searchParams.get('registered') === 'true') {
 			isRegistered = true;
@@ -33,7 +35,20 @@
 		<div class="error-banner">{form.error}</div>
 	{/if}
 
-	<form class="auth-form" method="POST">
+	<form
+		class="auth-form"
+		method="POST"
+		use:enhance={() => {
+			submitting = true;
+			return async ({ update }) => {
+				try {
+					await update();
+				} finally {
+					submitting = false;
+				}
+			};
+		}}
+	>
 		<div class="input-group">
 			<label for="email">Email</label>
 			<input
@@ -51,7 +66,9 @@
 			<input type="password" name="password" id="password" placeholder="••••••••" required />
 		</div>
 
-		<button type="submit" class="submit-btn">Sign In</button>
+		<button type="submit" class="submit-btn" disabled={submitting}>
+			{submitting ? 'Signing in...' : 'Sign In'}
+		</button>
 	</form>
 
 	<p class="switch-auth">
@@ -141,11 +158,16 @@
 		margin-top: 0.5rem;
 	}
 
-	.submit-btn:hover {
+	.submit-btn:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+
+	.submit-btn:hover:not(:disabled) {
 		opacity: 0.9;
 	}
 
-	.submit-btn:active {
+	.submit-btn:active:not(:disabled) {
 		transform: scale(0.98);
 	}
 

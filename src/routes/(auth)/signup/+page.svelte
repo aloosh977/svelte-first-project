@@ -1,8 +1,10 @@
 <script lang="ts">
+	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 
 	// Logic will go here later
 	let { form } = $props();
+	let submitting = $state(false);
 </script>
 
 <svelte:head>
@@ -17,7 +19,20 @@
 		<div class="error-banner">{form.error}</div>
 	{/if}
 
-	<form class="auth-form" method="POST">
+	<form
+		class="auth-form"
+		method="POST"
+		use:enhance={() => {
+			submitting = true;
+			return async ({ update }) => {
+				try {
+					await update();
+				} finally {
+					submitting = false;
+				}
+			};
+		}}
+	>
 		<div class="input-group">
 			<label for="email">Email</label>
 			<input
@@ -35,7 +50,9 @@
 			<input type="password" name="password" id="password" placeholder="••••••••" required />
 		</div>
 
-		<button type="submit" class="submit-btn">Create Account</button>
+		<button type="submit" class="submit-btn" disabled={submitting}>
+			{submitting ? 'Creating account...' : 'Create Account'}
+		</button>
 	</form>
 
 	<p class="switch-auth">
@@ -115,11 +132,16 @@
 		margin-top: 0.5rem;
 	}
 
-	.submit-btn:hover {
+	.submit-btn:disabled {
+		opacity: 0.6;
+		cursor: not-allowed;
+	}
+
+	.submit-btn:hover:not(:disabled) {
 		opacity: 0.9;
 	}
 
-	.submit-btn:active {
+	.submit-btn:active:not(:disabled) {
 		transform: scale(0.98);
 	}
 
