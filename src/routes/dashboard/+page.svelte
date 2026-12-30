@@ -3,6 +3,7 @@
 	import { enhance } from '$app/forms';
 	import { resolve } from '$app/paths';
 	import PitchLineup from '$lib/PitchLineup.svelte';
+	import PlayerAvatar from '$lib/PlayerAvatar.svelte';
 	import PlayerBadges from '$lib/PlayerBadges.svelte';
 	import { FORMATIONS, type PlayerPosition } from '$lib/formations';
 
@@ -72,6 +73,7 @@
 			if (query) {
 				const haystack = [
 					player.name,
+					player.full_name,
 					player.club?.name,
 					player.club?.short_name,
 					player.country?.name,
@@ -353,7 +355,14 @@
 					{#each userSquad as item (item.id)}
 						<div class="squad-item">
 							<span class="index">{String(item.order_index).padStart(2, '0')}</span>
-							<img src={item.player.image_url} alt={item.player.name} decoding="async" />
+							<div class="squad-thumb">
+								<PlayerAvatar
+									src={item.player.image_url}
+									alt={item.player.name}
+									name={item.player.full_name || item.player.name}
+									shape="rounded"
+								/>
+							</div>
 							<span class="name">
 								{item.player.name}
 								{#if item.player.shirt_number}
@@ -432,7 +441,15 @@
 				{#each filteredPlayers as player (player.id)}
 					{@const inSquad = squadPlayerIds.has(player.id)}
 					<div class="catalog-card">
-						<img src={player.image_url} alt={player.name} loading="lazy" decoding="async" />
+						<div class="catalog-thumb">
+							<PlayerAvatar
+								src={player.image_url}
+								alt={player.name}
+								name={player.full_name || player.name}
+								shape="fill"
+								fallbackSize="md"
+							/>
+						</div>
 						<div class="catalog-info">
 							<span class="catalog-name">
 								{player.name}
@@ -801,11 +818,12 @@
 		border: 1px solid rgba(245, 245, 220, 0.08);
 	}
 
-	.squad-item img {
+	.squad-thumb {
 		width: 40px;
 		height: 40px;
-		object-fit: cover;
+		flex-shrink: 0;
 		border-radius: 6px;
+		overflow: hidden;
 	}
 
 	.index {
@@ -916,10 +934,10 @@
 		flex-direction: column;
 	}
 
-	.catalog-card img {
+	.catalog-thumb {
 		width: 100%;
 		aspect-ratio: 1/1;
-		object-fit: cover;
+		overflow: hidden;
 	}
 
 	.catalog-info {

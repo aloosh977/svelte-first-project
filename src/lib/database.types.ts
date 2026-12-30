@@ -57,35 +57,41 @@ export type Database = {
 					club_id: number | null;
 					country_code: string | null;
 					created_at: string;
+					full_name: string | null;
 					id: number;
-					image_url: string;
+					image_url: string | null;
 					name: string;
 					order_index: number;
 					position: string | null;
 					shirt_number: number | null;
+					slug: string;
 				};
 				ComputedFields: never;
 				Insert: {
 					club_id?: number | null;
 					country_code?: string | null;
 					created_at?: string;
+					full_name?: string | null;
 					id?: number;
-					image_url: string;
+					image_url?: string | null;
 					name: string;
 					order_index?: number;
 					position?: string | null;
 					shirt_number?: number | null;
+					slug: string;
 				};
 				Update: {
 					club_id?: number | null;
 					country_code?: string | null;
 					created_at?: string;
+					full_name?: string | null;
 					id?: number;
-					image_url?: string;
+					image_url?: string | null;
 					name?: string;
 					order_index?: number;
 					position?: string | null;
 					shirt_number?: number | null;
+					slug?: string;
 				};
 				Relationships: [
 					{

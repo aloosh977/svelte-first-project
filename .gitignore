@@ -24,3 +24,4 @@ vite.config.ts.timestamp-*
 
 # Local asset staging (uploaded to Supabase Storage)
 /club-logos-upload/
+/player-images-upload/

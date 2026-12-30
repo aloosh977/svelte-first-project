@@ -10,8 +10,10 @@ export interface CountryInfo {
 }
 
 export interface PlayerWithMeta {
+	slug?: string;
 	name: string;
-	image_url: string;
+	full_name?: string | null;
+	image_url: string | null;
 	position: string | null;
 	shirt_number: number | null;
 	club: ClubInfo | null;
@@ -20,4 +22,11 @@ export interface PlayerWithMeta {
 }
 
 export const PLAYER_META_SELECT =
-	'name, image_url, position, shirt_number, club:club_id(name, short_name, logo_url), country:country_code(code, name)';
+	'slug, name, full_name, image_url, position, shirt_number, club:club_id(name, short_name, logo_url), country:country_code(code, name)';
+
+export function getPlayerInitials(name: string): string {
+	const parts = name.replace(/\./g, '').trim().split(/\s+/).filter(Boolean);
+	if (parts.length === 0) return '?';
+	if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+	return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}

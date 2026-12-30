@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { getFormation, type FormationRow } from '$lib/formations';
+	import PlayerAvatar from '$lib/PlayerAvatar.svelte';
 	import type { ClubInfo, CountryInfo } from '$lib/playerTypes';
 
 	export interface PitchPlayer {
 		id?: number;
 		name: string;
-		image_url: string;
+		full_name?: string | null;
+		image_url: string | null;
 		position?: string | null;
 		club?: ClubInfo | null;
 		country?: CountryInfo | null;
@@ -108,11 +110,11 @@
 								title="Click to swap {slot.player?.name}"
 							>
 								<div class="avatar-wrap">
-									<img
+									<PlayerAvatar
 										src={slot.player?.image_url}
-										alt={slot.player?.name}
-										loading="lazy"
-										decoding="async"
+										alt={slot.player?.name ?? ''}
+										name={slot.player?.full_name || slot.player?.name || ''}
+										shape="circle"
 									/>
 									{#if slot.player?.country?.code}
 										<img
@@ -140,11 +142,11 @@
 						{:else if hasPlayer}
 							<div class="player-node">
 								<div class="avatar-wrap">
-									<img
+									<PlayerAvatar
 										src={slot.player?.image_url}
-										alt={slot.player?.name}
-										loading="lazy"
-										decoding="async"
+										alt={slot.player?.name ?? ''}
+										name={slot.player?.full_name || slot.player?.name || ''}
+										shape="circle"
 									/>
 									{#if slot.player?.country?.code}
 										<img
@@ -380,13 +382,6 @@
 		transition:
 			border-color 0.15s ease,
 			box-shadow 0.15s ease;
-	}
-
-	.avatar-wrap img {
-		width: 100%;
-		height: 100%;
-		object-fit: cover;
-		border-radius: 50%;
 	}
 
 	.avatar-wrap img.flag-dot {

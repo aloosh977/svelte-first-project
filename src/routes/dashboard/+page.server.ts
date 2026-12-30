@@ -5,8 +5,10 @@ import type { ClubInfo, CountryInfo } from '$lib/playerTypes';
 
 export interface DashboardPlayer {
 	id: number;
+	slug: string;
 	name: string;
-	image_url: string;
+	full_name: string | null;
+	image_url: string | null;
 	position: string | null;
 	shirt_number: number | null;
 	club: ClubInfo | null;
@@ -35,7 +37,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		locals.supabase
 			.from('Players')
 			.select(
-				'id, name, image_url, position, shirt_number, club:club_id(name, short_name, logo_url), country:country_code(code, name)'
+				'id, slug, name, full_name, image_url, position, shirt_number, club:club_id(name, short_name, logo_url), country:country_code(code, name)'
 			)
 			.order('name', { ascending: true }),
 
@@ -43,7 +45,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		locals.supabase
 			.from('usersSquads')
 			.select(
-				'id,order_index,player:player_id(id,name,image_url,position,shirt_number,club:club_id(name,short_name,logo_url),country:country_code(code,name))'
+				'id,order_index,player:player_id(id,slug,name,full_name,image_url,position,shirt_number,club:club_id(name,short_name,logo_url),country:country_code(code,name))'
 			)
 			.eq('user_id', user.id)
 			.order('order_index', { ascending: true }),

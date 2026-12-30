@@ -4,6 +4,7 @@
 	import gsap from 'gsap';
 	import { ScrollTrigger } from 'gsap/dist/ScrollTrigger';
 	import PitchLineup from '$lib/PitchLineup.svelte';
+	import PlayerAvatar from '$lib/PlayerAvatar.svelte';
 	import PlayerBadges from '$lib/PlayerBadges.svelte';
 	import type { PlayerWithMeta } from '$lib/playerTypes';
 
@@ -129,17 +130,17 @@
 								<span class="portrait-number" aria-hidden="true"
 									>{String(player.shirt_number ?? index + 1).padStart(2, '0')}</span
 								>
-								<img
-									src={player.image_url}
-									alt={player.name}
-									width="288"
-									height="384"
-									loading={index === 0 ? 'eager' : 'lazy'}
-									decoding="async"
-									onerror={(event) => {
-										(event.currentTarget as HTMLImageElement).style.visibility = 'hidden';
-									}}
-								/>
+								<div class="portrait-media">
+									<PlayerAvatar
+										src={player.image_url}
+										alt={player.name}
+										name={player.full_name || player.name}
+										loading={index === 0 ? 'eager' : 'lazy'}
+										fit="contain"
+										shape="fill"
+										fallbackSize="xl"
+									/>
+								</div>
 							</div>
 							<div class="player-info">
 								<div class="player-heading">
@@ -330,11 +331,10 @@
 		font-size: clamp(6rem, 18vw, 20rem);
 		font-weight: 800;
 	}
-	img {
+	.portrait-media {
 		position: relative;
 		width: 100%;
 		height: 100%;
-		object-fit: contain;
 	}
 	.player-info {
 		display: flex;
